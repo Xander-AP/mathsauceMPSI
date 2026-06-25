@@ -290,7 +290,7 @@
 
     <div class="timer-row">
       <div class="timer-bar-track"><div class="timer-bar-fill" id="timer-fill"></div></div>
-      <div class="timer-num" id="timer-num">15s</div>
+      <div class="timer-num" id="timer-num">25s</div>
     </div>
 
     <div class="feedback-row" id="feedback-row"></div>
@@ -641,7 +641,7 @@ function isAnswerCorrect(userInput, accepted){
 }
 
 // ---------- SHARED GAME STATE ----------
-const TIME_PER_Q = 15;
+const TIME_PER_Q = 25;
 let order = [];
 let current = 0;
 let timerInterval = null;
@@ -752,13 +752,15 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   else { resetEndButtons(); startGame(true); }
 });
 document.getElementById('btn-restart-same').addEventListener('click', () => {
-  if(mode === 'online') return;
+  if(mode === 'online'){ if(isHost) resetRoomSameLobby(); return; }
   startGame(false);
 });
 
 function resetEndButtons(){
   document.getElementById('btn-restart').textContent = 'Rejouer';
-  document.getElementById('btn-restart-same').style.display = '';
+  const sameBtn = document.getElementById('btn-restart-same');
+  sameBtn.style.display = '';
+  sameBtn.textContent = 'Garder le même ordre';
 }
 
 // ---------- SOLO / LOCAL MULTIPLAYER GAME LOOP ----------
@@ -1131,6 +1133,32 @@ function handleRoomUpdate(){
     if(hostLoopInterval){ clearInterval(hostLoopInterval); hostLoopInterval = null; }
     clearInterval(timerInterval);
     showOnlineEnd();
+  } else if(roomData.status === 'lobby'){
+    if(hostLoopInterval){ clearInterval(hostLoopInterval); hostLoopInterval = null; }
+    clearInterval(timerInterval);
+    myScore = 0; myStreak = 0; myBestStreak = 0; myCorrect = 0;
+    lastLoadedIndex = -1; answered = false;
+    document.getElementById('room-code-display').textContent = roomCode;
+    document.getElementById('btn-lobby-start').style.display = isHost ? '' : 'none';
+    document.getElementById('lobby-winscore-row').style.display = isHost ? '' : 'none';
+    document.getElementById('lobby-wait-note').style.display = isHost ? 'none' : '';
+    document.getElementById('lobby-error').textContent = '';
+    if(!screenLobby.classList.contains('active')) showScreen(screenLobby);
+  }
+}
+
+async function resetRoomSameLobby(){
+  if(!isHost || !roomCode) return;
+  try{
+    await updateDoc(doc(db,'rooms',roomCode), {
+      status:'lobby', order: [], currentIndex: -1, questionStartedAt: null, winnerId: null
+    });
+    const ids = Object.keys(onlinePlayersMap);
+    await Promise.all(ids.map(id => updateDoc(doc(db,'rooms',roomCode,'players',id), {
+      score:0, streak:0, bestStreak:0, correct:0
+    })));
+  }catch(e){
+    document.getElementById('lobby-error').textContent = 'Erreur : ' + e.message;
   }
 }
 
@@ -1298,8 +1326,14 @@ async function hostTick(){
 
 function showOnlineEnd(){
   showScreen(screenEnd);
-  document.getElementById('btn-restart').textContent = 'Quitter / nouvelle partie';
-  document.getElementById('btn-restart-same').style.display = 'none';
+  document.getElementById('btn-restart').textContent = 'Quitter la salle';
+  const sameBtn = document.getElementById('btn-restart-same');
+  if(isHost){
+    sameBtn.style.display = '';
+    sameBtn.textContent = 'Nouvelle manche (même salle)';
+  } else {
+    sameBtn.style.display = 'none';
+  }
   renderOnlineLeaderboard();
 }
 
