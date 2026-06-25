@@ -937,7 +937,7 @@ function endGame(forcedWinner){
     winnerBanner.classList.add('show');
     winnerBanner.textContent = tiedAtTop > 1 && !forcedWinner
       ? `🏆 Égalité à ${topScore} points !`
-      : `🏆 ${winner.name} gagne avec ${winner.score} points !`;
+      : `🏆 ${winner.name} got the sauce!`;
 
     soloLabel.style.display = 'none';
     endScoreDiv.style.display = 'none';
@@ -1321,7 +1321,7 @@ function renderOnlineLeaderboard(){
   winnerBanner.classList.add('show');
   winnerBanner.textContent = (tiedAtTop > 1 && !(roomData && roomData.winnerId))
     ? `🏆 Égalité à ${topScore} points !`
-    : `🏆 ${winner ? winner.name : '?'} gagne avec ${winner ? (winner.score||0) : 0} points !`;
+    : `🏆 ${winner ? winner.name : '?'} got the sauce!`;
 
   leaderboardDiv.classList.add('show');
   leaderboardDiv.innerHTML = '';
