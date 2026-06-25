@@ -96,6 +96,28 @@
   .lobby-player-tag.host::after{ content:" 👑"; }
   .host-only-note{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); margin-top:8px; }
 
+  /* STATS PANEL */
+  .stats-panel{ display:none; text-align:left; background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
+  .stats-panel.show{ display:block; }
+  .stats-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; text-align:center; }
+  .stats-grid .sv{ display:block; font-family:'IBM Plex Mono', monospace; font-size:20px; font-weight:600; color:var(--gold); }
+  .stats-grid .sl{ display:block; font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+
+  /* CHAT */
+  .chat-box{ margin-top:20px; text-align:left; background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .chat-messages{ height:120px; overflow-y:auto; font-size:13px; margin-bottom:8px; display:flex; flex-direction:column; gap:4px; }
+  .chat-msg{ color:var(--text); line-height:1.4; }
+  .chat-msg .chat-name{ color:var(--blue); font-weight:600; }
+  .chat-msg.me .chat-name{ color:var(--gold); }
+  .chat-input-row{ display:flex; gap:8px; }
+  .chat-input-row input{ flex:1; background:var(--surface); border:1px solid var(--line); border-radius:8px; color:var(--text); font-family:'IBM Plex Sans', sans-serif; font-size:13px; padding:8px 10px; }
+  .chat-input-row input:focus{ outline:none; border-color:var(--blue); }
+
+  /* BAN CONTROLS */
+  .ban-btn{ cursor:pointer; margin-left:6px; opacity:0.6; }
+  .ban-btn:hover{ opacity:1; }
+  .player-score-chip .ban-btn{ font-size:11px; }
+
   /* IN-GAME PLAYERS BAR */
   .players-bar{ display:none; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
   .players-bar.show{ display:flex; }
@@ -178,6 +200,9 @@
   .lb-detail{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); }
   .lb-score{ font-family:'IBM Plex Mono', monospace; font-size:15px; font-weight:600; color:var(--gold); }
 </style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -248,6 +273,9 @@
         <span class="chip">Arithmétique</span>
       </div>
       <button class="btn-primary" id="btn-start">Lancer la partie</button>
+      <br/>
+      <button class="btn-ghost" id="btn-show-stats" type="button">📊 Mes stats</button>
+      <div class="stats-panel" id="stats-panel"></div>
     </div>
   </div>
 
@@ -267,6 +295,14 @@
       <button class="btn-primary" id="btn-lobby-start">Lancer la partie</button>
       <br/>
       <button class="btn-ghost" id="btn-lobby-leave">Quitter la salle</button>
+
+      <div class="chat-box">
+        <div class="chat-messages" id="chat-messages-lobby"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input-lobby" placeholder="Écrire un message…" maxlength="200">
+          <button class="btn-add-player" id="chat-send-lobby" type="button">Envoyer</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -319,6 +355,14 @@
       <div class="recap" id="recap"></div>
       <button class="btn-primary" id="btn-restart">Rejouer</button><br/>
       <button class="btn-ghost" id="btn-restart-same">Garder le même ordre</button>
+
+      <div class="chat-box" id="chat-box-end" style="display:none;">
+        <div class="chat-messages" id="chat-messages-end"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input-end" placeholder="Écrire un message…" maxlength="200">
+          <button class="btn-add-player" id="chat-send-end" type="button">Envoyer</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -327,7 +371,8 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, serverTimestamp
+  getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection,
+  serverTimestamp, addDoc, query, orderBy, limit, arrayUnion
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -342,39 +387,69 @@ const firebaseConfig = {
 const fbApp = initializeApp(firebaseConfig);
 const db = getFirestore(fbApp);
 
+function renderMath(el){
+  if(window.renderMathInElement){
+    window.renderMathInElement(el, {
+      delimiters: [
+        {left: "\\(", right: "\\)", display: false},
+        {left: "\\[", right: "\\]", display: true}
+      ],
+      throwOnError: false
+    });
+  }
+}
+
 const QUESTIONS = [
   // ---------------- ENSEMBLES ----------------
   { cat:"Ensembles",
-    statement:"Une application f : E → F est bijective si et seulement si elle admet une application g : F → E telle que g∘f = id_E et f∘g = id_F. Comment s'appelle cette caractérisation (et l'application g) ?",
+    statement:"Une application \\(f : E \\to F\\) est bijective si et seulement si elle admet une application \\(g : F \\to E\\) telle que \\(g\\circ f = \\mathrm{id}_E\\) et \\(f\\circ g = \\mathrm{id}_F\\). Comment s'appelle cette caractérisation (et l'application g) ?",
     answer:"Bijection réciproque", accepted:["reciproque","bijection reciproque","application reciproque"] },
   { cat:"Ensembles",
-    statement:"Si l'on répartit n+1 objets dans n tiroirs, alors au moins un tiroir contient au moins deux objets. Quel est le nom de ce principe ?",
+    statement:"Si l'on répartit \\(n+1\\) objets dans \\(n\\) tiroirs, alors au moins un tiroir contient au moins deux objets. Quel est le nom de ce principe ?",
     answer:"Principe des tiroirs (Dirichlet)", accepted:["principe des tiroirs","tiroirs","dirichlet","principe de dirichlet"] },
+
+  { cat:"Ensembles",
+    statement:"Pour \\(f : E \\to F\\) et deux parties \\(A, B\\) de \\(E\\) (ensembles finis), \\(f(A\\cup B) = f(A)\\cup f(B)\\) toujours. Et pour le produit cartésien : si \\(E, F\\) sont finis, le cardinal de \\(E\\times F\\) est égal à... (complète)",
+    answer:"|E|×|F| (produit des cardinaux)", accepted:["produit des cardinaux","produit"] },
+  { cat:"Ensembles",
+    statement:"La composée de deux applications injectives (resp. surjectives, bijectives) est elle-même... (complète, un mot)",
+    answer:"Injective (resp. surjective, bijective)", accepted:["injective","surjective","bijective"] },
 
   // ---------------- SOMMES ----------------
   { cat:"Sommes",
-    statement:"(a+b)^n = Σ_{k=0}^{n} C(n,k) a^k b^(n−k). Quel est le nom de cette formule ?",
+    statement:"\\((a+b)^n = \\displaystyle\\sum_{k=0}^{n} \\binom{n}{k} a^k b^{n-k}\\). Quel est le nom de cette formule ?",
     answer:"Formule du binôme de Newton", accepted:["binome de newton","binome","newton"] },
   { cat:"Sommes",
-    statement:"Σ_{k=0}^{n−1} (u_{k+1} − u_k) = u_n − u_0. Comment appelle-t-on ce type de somme ?",
+    statement:"\\(\\displaystyle\\sum_{k=0}^{n-1} (u_{k+1} - u_k) = u_n - u_0\\). Comment appelle-t-on ce type de somme ?",
     answer:"Somme télescopique", accepted:["somme telescopique","telescopique"] },
   { cat:"Sommes",
-    statement:"Pour q≠1, Σ_{k=0}^{n−1} a·q^k = a(1−q^n)/(1−q). Quel est le nom de cette somme ?",
+    statement:"Pour \\(q\\neq 1\\), \\(\\displaystyle\\sum_{k=0}^{n-1} a\\cdot q^k = a\\dfrac{1-q^n}{1-q}\\). Quel est le nom de cette somme ?",
     answer:"Somme géométrique", accepted:["somme geometrique","geometrique"] },
+
+  { cat:"Sommes",
+    statement:"\\(\\dbinom{n}{k} = \\dbinom{n-1}{k-1} + \\dbinom{n-1}{k}\\). Quel est le nom de cette relation ?",
+    answer:"Formule (relation) de Pascal", accepted:["pascal","relation de pascal","triangle de pascal"] },
 
   // ---------------- COMPLEXES ----------------
   { cat:"Complexes",
-    statement:"(cosθ + i sinθ)^n = cos(nθ) + i sin(nθ). Quel est le nom de cette formule ?",
+    statement:"\\((\\cos\\theta + i\\sin\\theta)^n = \\cos(n\\theta) + i\\sin(n\\theta)\\). Quel est le nom de cette formule ?",
     answer:"Formule de Moivre", accepted:["moivre"] },
   { cat:"Complexes",
-    statement:"e^(iθ) = cosθ + i sinθ. Quel est le nom de cette formule ?",
+    statement:"\\(e^{i\\theta} = \\cos\\theta + i\\sin\\theta\\). Quel est le nom de cette formule ?",
     answer:"Formule d'Euler", accepted:["euler"] },
   { cat:"Complexes",
-    statement:"Un nombre complexe non nul possède exactement n racines n-ièmes, régulièrement réparties sur un cercle. Combien y en a-t-il exactement, en fonction de n ? (tape juste la lettre)",
+    statement:"Un nombre complexe non nul possède exactement \\(n\\) racines \\(n\\)-ièmes, régulièrement réparties sur un cercle. Combien y en a-t-il exactement, en fonction de \\(n\\) ? (tape juste la lettre)",
     answer:"n", accepted:["n"] },
   { cat:"Complexes",
-    statement:"Pour tous complexes z1, z2 : |z1+z2| ≤ |z1|+|z2|. Quel est le nom de cette inégalité ?",
+    statement:"Pour tous complexes \\(z_1, z_2\\) : \\(|z_1+z_2| \\le |z_1|+|z_2|\\). Quel est le nom de cette inégalité ?",
     answer:"Inégalité triangulaire", accepted:["inegalite triangulaire","triangulaire"] },
+
+  { cat:"Complexes",
+    statement:"Tout complexe non nul s'écrit de façon unique sous la forme \\(r\\cdot e^{i\\theta}\\) avec \\(r>0\\). Comment appelle-t-on cette écriture ?",
+    answer:"Forme exponentielle (polaire)", accepted:["forme exponentielle","forme polaire","ecriture polaire"] },
+  { cat:"Complexes",
+    statement:"Cette technique exprime \\(\\cos^n(\\theta)\\) ou \\(\\sin^n(\\theta)\\) comme combinaison linéaire de \\(\\cos(k\\theta)\\) et \\(\\sin(k\\theta)\\), à l'aide des formules d'Euler. Comment s'appelle-t-elle ?",
+    answer:"Linéarisation", accepted:["linearisation"] },
 
   // ---------------- ÉQUATIONS DIFFÉRENTIELLES ----------------
   { cat:"Équations différentielles",
@@ -387,66 +462,100 @@ const QUESTIONS = [
     statement:"Cette méthode consiste à chercher une solution particulière en remplaçant la constante d'intégration par une fonction inconnue. Quel est son nom ?",
     answer:"Méthode de la variation de la constante", accepted:["variation de la constante","variation constante"] },
 
+  { cat:"Équations différentielles",
+    statement:"Pour résoudre \\(ay''+by'+cy=0\\) (coefficients constants), on étudie cette équation du second degré associée. Comment s'appelle-t-elle ?",
+    answer:"Équation caractéristique", accepted:["equation caracteristique"] },
+  { cat:"Équations différentielles",
+    statement:"Pour un second membre de type polynôme×exponentielle, on cherche une solution particulière de la même forme. Comment appelle-t-on cette méthode ?",
+    answer:"Méthode des coefficients indéterminés", accepted:["coefficients indetermines","ansatz"] },
+
   // ---------------- RÉELS & SUITES ----------------
   { cat:"Réels & suites",
-    statement:"Pour tout réel x, il existe un entier n tel que n > x. Quel est le nom de cette propriété ?",
+    statement:"Pour tout réel \\(x\\), il existe un entier \\(n\\) tel que \\(n > x\\). Quel est le nom de cette propriété ?",
     answer:"Propriété d'Archimède", accepted:["archimede"] },
   { cat:"Réels & suites",
-    statement:"Toute partie non vide et majorée de ℝ admet une borne supérieure (le plus petit des majorants). Quel est le nom de ce théorème ?",
+    statement:"Toute partie non vide et majorée de \\(\\mathbb{R}\\) admet une borne supérieure (le plus petit des majorants). Quel est le nom de ce théorème ?",
     answer:"Théorème de la borne supérieure", accepted:["borne superieure"] },
   { cat:"Réels & suites",
     statement:"Deux suites, l'une croissante, l'autre décroissante, dont la différence tend vers 0, convergent vers la même limite. Quel est le nom de ce théorème ?",
     answer:"Théorème des suites adjacentes", accepted:["suites adjacentes","adjacentes"] },
   { cat:"Réels & suites",
-    statement:"Une suite croissante converge vers sa borne supérieure si elle est majorée, et diverge vers +∞ sinon. Quel est le nom de ce théorème ?",
+    statement:"Une suite croissante converge vers sa borne supérieure si elle est majorée, et diverge vers \\(+\\infty\\) sinon. Quel est le nom de ce théorème ?",
     answer:"Théorème de la limite monotone", accepted:["limite monotone"] },
   { cat:"Réels & suites",
     statement:"Toute suite réelle bornée admet une sous-suite convergente. Quel est le nom de ce théorème ?",
     answer:"Théorème de Bolzano-Weierstrass", accepted:["bolzano weierstrass","weierstrass","bolzano"] },
   { cat:"Réels & suites",
-    statement:"Si une suite (uₙ) converge vers ℓ, alors la moyenne (u₁+...+uₙ)/n converge aussi vers ℓ. Quel est le nom de ce théorème ?",
+    statement:"Si une suite \\((u_n)\\) converge vers \\(\\ell\\), alors la moyenne \\(\\dfrac{u_1+\\cdots+u_n}{n}\\) converge aussi vers \\(\\ell\\). Quel est le nom de ce théorème ?",
     answer:"Théorème de Cesàro", accepted:["cesaro"] },
+
+  { cat:"Réels & suites",
+    statement:"Si \\(u_n \\le v_n \\le w_n\\) et que \\((u_n)\\), \\((w_n)\\) convergent vers la même limite \\(\\ell\\), alors \\((v_n)\\) converge aussi vers \\(\\ell\\). Quel est le nom de ce théorème ?",
+    answer:"Théorème des gendarmes (encadrement)", accepted:["gendarmes","encadrement"] },
+  { cat:"Réels & suites",
+    statement:"Une suite vérifiant \\(u_{n+1} = a\\cdot u_n + b\\) (avec \\(a\\neq 1\\)) est dite... (complète)",
+    answer:"Arithmético-géométrique", accepted:["arithmetico geometrique"] },
+  { cat:"Réels & suites",
+    statement:"Si \\(f\\) est contractante (lipschitzienne de rapport \\(k<1\\)), la suite définie par \\(u_{n+1}=f(u_n)\\) converge vers l'unique point fixe de \\(f\\). Quel est le nom de ce théorème ?",
+    answer:"Théorème du point fixe", accepted:["point fixe"] },
 
   // ---------------- CONTINUITÉ / DÉRIVABILITÉ ----------------
   { cat:"Continuité / dérivabilité",
-    statement:"Si f est continue sur [a,b] et que f(a), f(b) sont de signes opposés, alors f s'annule au moins une fois sur [a,b]. Quel est le nom de ce théorème ?",
+    statement:"Si \\(f\\) est continue sur \\([a,b]\\) et que \\(f(a)\\), \\(f(b)\\) sont de signes opposés, alors \\(f\\) s'annule au moins une fois sur \\([a,b]\\). Quel est le nom de ce théorème ?",
     answer:"Théorème des valeurs intermédiaires", accepted:["valeurs intermediaires","tvi"] },
   { cat:"Continuité / dérivabilité",
-    statement:"Toute fonction continue sur un segment [a,b] est bornée et atteint son maximum et son minimum. Quel est le nom de ce théorème ?",
+    statement:"Toute fonction continue sur un segment \\([a,b]\\) est bornée et atteint son maximum et son minimum. Quel est le nom de ce théorème ?",
     answer:"Théorème des bornes atteintes (Weierstrass)", accepted:["bornes atteintes","weierstrass"] },
   { cat:"Continuité / dérivabilité",
     statement:"Toute fonction continue sur un segment y est uniformément continue. Quel est le nom de ce théorème ?",
     answer:"Théorème de Heine", accepted:["heine"] },
   { cat:"Continuité / dérivabilité",
-    statement:"Si f est continue sur [a,b], dérivable sur ]a,b[, et que f(a)=f(b), alors il existe c∈]a,b[ tel que f'(c)=0. Quel est le nom de ce théorème ?",
+    statement:"Si \\(f\\) est continue sur \\([a,b]\\), dérivable sur \\(]a,b[\\), et que \\(f(a)=f(b)\\), alors il existe \\(c\\in\\,]a,b[\\) tel que \\(f'(c)=0\\). Quel est le nom de ce théorème ?",
     answer:"Théorème de Rolle", accepted:["rolle"] },
   { cat:"Continuité / dérivabilité",
-    statement:"Pour f continue sur [a,b] et dérivable sur ]a,b[, il existe c∈]a,b[ tel que f(b)−f(a) = f'(c)(b−a). Quel est le nom de ce théorème ?",
+    statement:"Pour \\(f\\) continue sur \\([a,b]\\) et dérivable sur \\(]a,b[\\), il existe \\(c\\in\\,]a,b[\\) tel que \\(f(b)-f(a) = f'(c)(b-a)\\). Quel est le nom de ce théorème ?",
     answer:"Théorème des accroissements finis", accepted:["accroissements finis","taf"] },
   { cat:"Continuité / dérivabilité",
-    statement:"Si |f'| est majorée par M sur [a,b], alors |f(b)−f(a)| ≤ M·|b−a|. Quel est le nom de ce résultat ?",
+    statement:"Si \\(|f'|\\) est majorée par \\(M\\) sur \\([a,b]\\), alors \\(|f(b)-f(a)| \\le M\\cdot|b-a|\\). Quel est le nom de ce résultat ?",
     answer:"Inégalité des accroissements finis", accepted:["inegalite des accroissements finis","iaf"] },
   { cat:"Continuité / dérivabilité",
-    statement:"Ce théorème généralise le TAF en exprimant le reste d'une formule de Taylor à l'aide d'une dérivée d'ordre n+1 évaluée en un point intermédiaire. Quel est son nom ?",
+    statement:"Ce théorème généralise le TAF en exprimant le reste d'une formule de Taylor à l'aide d'une dérivée d'ordre \\(n+1\\) évaluée en un point intermédiaire. Quel est son nom ?",
     answer:"Théorème de Taylor-Lagrange", accepted:["taylor lagrange"] },
   { cat:"Continuité / dérivabilité",
     statement:"Si une fonction est dérivable en un point, alors elle y est nécessairement... (complète la propriété en un mot)",
     answer:"Continue", accepted:["continue","continuite"] },
 
+  { cat:"Continuité / dérivabilité",
+    statement:"Si \\(f\\) est continue sur \\(I\\), dérivable sur \\(I\\) sauf en \\(a\\), et que \\(f'\\) admet une limite finie en \\(a\\), alors \\(f\\) est dérivable en \\(a\\) et \\(f'(a)\\) égale cette limite. Quel est le nom de ce théorème ?",
+    answer:"Théorème de la limite de la dérivée (prolongement C¹)", accepted:["limite de la derivee","prolongement c1"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Si \\(f' \\ge 0\\) sur un intervalle, alors \\(f\\) est... sur cet intervalle (complète, un mot)",
+    answer:"Croissante", accepted:["croissante"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"La composée de deux fonctions continues est elle-même... (complète, un mot)",
+    answer:"Continue", accepted:["continue"] },
+
   // ---------------- STRUCTURES ALGÉBRIQUES ----------------
   { cat:"Structures algébriques",
-    statement:"(ℤ/nℤ, +, ×) est un corps si et seulement si n vérifie une certaine condition. Laquelle (un mot) ?",
+    statement:"\\((\\mathbb{Z}/n\\mathbb{Z}, +, \\times)\\) est un corps si et seulement si \\(n\\) vérifie une certaine condition. Laquelle (un mot) ?",
     answer:"Premier", accepted:["premier"] },
   { cat:"Structures algébriques",
-    statement:"Pour un morphisme de groupes f : G → H, l'ensemble Ker(f) est toujours un sous-... de G. Complète (un mot).",
+    statement:"Pour un morphisme de groupes \\(f : G \\to H\\), l'ensemble \\(\\mathrm{Ker}(f)\\) est toujours un sous-... de \\(G\\). Complète (un mot).",
     answer:"Sous-groupe", accepted:["sous-groupe","sous groupe"] },
   { cat:"Structures algébriques",
-    statement:"Un morphisme de groupes f est injectif si et seulement si son noyau est... (complète)",
+    statement:"Un morphisme de groupes \\(f\\) est injectif si et seulement si son noyau est... (complète)",
     answer:"Trivial (réduit à l'élément neutre)", accepted:["trivial","reduit a l'element neutre","singleton"] },
+
+  { cat:"Structures algébriques",
+    statement:"L'ensemble des éléments inversibles d'un anneau \\((A,+,\\times)\\), muni de \\(\\times\\), forme un... (complète)",
+    answer:"Groupe (groupe des unités)", accepted:["groupe","groupe des unites"] },
+  { cat:"Structures algébriques",
+    statement:"Un anneau est dit intègre s'il n'a pas de... (complète, deux mots)",
+    answer:"Diviseurs de zéro", accepted:["diviseurs de zero","diviseur de zero"] },
 
   // ---------------- POLYNÔMES ----------------
   { cat:"Polynômes",
-    statement:"Tout polynôme non constant à coefficients complexes admet au moins une racine dans ℂ. Quel est le nom de ce théorème ?",
+    statement:"Tout polynôme non constant à coefficients complexes admet au moins une racine dans \\(\\mathbb{C}\\). Quel est le nom de ce théorème ?",
     answer:"Théorème de d'Alembert-Gauss", accepted:["d'alembert gauss","dalembert gauss","alembert gauss"] },
   { cat:"Polynômes",
     statement:"Ces relations expriment les coefficients d'un polynôme en fonction des fonctions symétriques de ses racines (somme, produit, etc.). Quel est leur nom ?",
@@ -454,6 +563,13 @@ const QUESTIONS = [
   { cat:"Polynômes",
     statement:"Tout polynôme à coefficients réels se factorise en produit de facteurs de degré 1 et de facteurs de degré 2 à discriminant strictement négatif. Quel est le nom de ce théorème ?",
     answer:"Théorème de factorisation des polynômes réels", accepted:["factorisation","factorisation des polynomes reels"] },
+
+  { cat:"Polynômes",
+    statement:"Si \\(a\\) est racine de multiplicité \\(k\\ge 2\\) de \\(P\\), alors \\(a\\) est racine de multiplicité \\(k-1\\) de... (complète)",
+    answer:"P' (le polynôme dérivé)", accepted:["p'","polynome derive","derivee de p"] },
+  { cat:"Polynômes",
+    statement:"Pour \\(A,B\\) polynômes avec \\(B\\neq 0\\), il existe un unique couple \\((Q,R)\\) tel que \\(A=BQ+R\\) avec \\(\\deg(R)<\\deg(B)\\). Quel est le nom de ce résultat ?",
+    answer:"Division euclidienne (des polynômes)", accepted:["division euclidienne"] },
 
   // ---------------- FRACTIONS RATIONNELLES ----------------
   { cat:"Fractions rationnelles",
@@ -463,20 +579,31 @@ const QUESTIONS = [
     statement:"Les racines du dénominateur d'une fraction rationnelle (mise sous forme irréductible) portent un nom particulier. Lequel (un mot) ?",
     answer:"Pôles", accepted:["poles","pole"] },
 
+  { cat:"Fractions rationnelles",
+    statement:"Le degré du numérateur moins le degré du dénominateur d'une fraction rationnelle donne le degré de... (complète, deux mots)",
+    answer:"La partie entière", accepted:["partie entiere"] },
+
   // ---------------- DL & ÉQUIVALENTS ----------------
   { cat:"DL & équivalents",
-    statement:"Pour f de classe C^n en un point a, ce théorème garantit l'existence d'un développement limité d'ordre n en a. Quel est son nom ?",
+    statement:"Pour \\(f\\) de classe \\(C^n\\) en un point \\(a\\), ce théorème garantit l'existence d'un développement limité d'ordre \\(n\\) en \\(a\\). Quel est son nom ?",
     answer:"Théorème de Taylor-Young", accepted:["taylor young"] },
   { cat:"DL & équivalents",
-    statement:"Si f(x)~g(x) au voisinage de a, on peut toujours faire cette opération sur les équivalents — mais pas les additionner. Laquelle (un verbe) ?",
+    statement:"Si \\(f(x)\\sim g(x)\\) au voisinage de \\(a\\), on peut toujours faire cette opération sur les équivalents — mais pas les additionner. Laquelle (un verbe) ?",
     answer:"Multiplier (ou diviser)", accepted:["multiplier","diviser"] },
   { cat:"DL & équivalents",
-    statement:"Cette formule exprime f(b) comme la somme du polynôme de Taylor en a et d'une intégrale faisant intervenir la dérivée d'ordre n+1. Quel est son nom ?",
+    statement:"Cette formule exprime \\(f(b)\\) comme la somme du polynôme de Taylor en \\(a\\) et d'une intégrale faisant intervenir la dérivée d'ordre \\(n+1\\). Quel est son nom ?",
     answer:"Formule de Taylor avec reste intégral", accepted:["taylor reste integral","reste integral"] },
+
+  { cat:"DL & équivalents",
+    statement:"Dans le DL de \\(\\exp(x)\\) en \\(0\\) à tout ordre, les coefficients sont les inverses de... (complète)",
+    answer:"Factorielles (n!)", accepted:["factorielles","n!"] },
+  { cat:"DL & équivalents",
+    statement:"Pour composer deux développements limités, on substitue le DL intérieur dans le DL extérieur en ne gardant que les termes jusqu'à l'ordre voulu. Comment appelle-t-on cette opération ?",
+    answer:"Composition de DL", accepted:["composition","composition de dl"] },
 
   // ---------------- ALGÈBRE LINÉAIRE ----------------
   { cat:"Algèbre linéaire",
-    statement:"Pour f:E→F linéaire avec E de dimension finie : dim(E) = dim(Ker f) + dim(Im f). Quel est le nom de ce théorème ?",
+    statement:"Pour \\(f:E\\to F\\) linéaire avec \\(E\\) de dimension finie : \\(\\dim(E) = \\dim(\\mathrm{Ker}\\,f) + \\dim(\\mathrm{Im}\\,f)\\). Quel est le nom de ce théorème ?",
     answer:"Théorème du rang", accepted:["theoreme du rang","rang"] },
   { cat:"Algèbre linéaire",
     statement:"Toute famille libre d'un espace vectoriel de dimension finie peut être complétée en une base de cet espace. Quel est le nom de ce théorème ?",
@@ -488,95 +615,141 @@ const QUESTIONS = [
     statement:"Une matrice carrée est inversible si et seulement si son déterminant est... (complète, deux mots)",
     answer:"Non nul", accepted:["non nul"] },
   { cat:"Algèbre linéaire",
-    statement:"Pour deux matrices carrées A, B : det(AB) = det(A)·det(B). Quel est le nom de cette propriété (un mot) ?",
+    statement:"Pour deux matrices carrées \\(A, B\\) : \\(\\det(AB) = \\det(A)\\cdot\\det(B)\\). Quel est le nom de cette propriété (un mot) ?",
     answer:"Multiplicativité du déterminant", accepted:["multiplicativite","multiplicatif"] },
   { cat:"Algèbre linéaire",
     statement:"Deux matrices semblables ont toujours le même déterminant, la même trace et le même rang — ce sont des... de similitude.",
     answer:"Invariants de similitude", accepted:["invariants","similitude"] },
 
+  { cat:"Algèbre linéaire",
+    statement:"Pour deux matrices carrées \\(A, B\\) : \\(\\mathrm{tr}(AB) = \\mathrm{tr}(BA)\\). Quel est le nom de cette propriété (un mot) ?",
+    answer:"Cyclicité (de la trace)", accepted:["cyclicite","cyclique"] },
+  { cat:"Algèbre linéaire",
+    statement:"Le rang d'une matrice est toujours égal au rang de sa... (complète)",
+    answer:"Transposée", accepted:["transposee"] },
+  { cat:"Algèbre linéaire",
+    statement:"Pour une matrice triangulaire, le déterminant est égal au produit de ses coefficients... (complète)",
+    answer:"Diagonaux", accepted:["diagonaux","coefficients diagonaux"] },
+
   // ---------------- DÉNOMBREMENT ----------------
   { cat:"Dénombrement",
-    statement:"Combien y a-t-il de parties dans un ensemble à n éléments, en fonction de n ?",
+    statement:"Combien y a-t-il de parties dans un ensemble à \\(n\\) éléments, en fonction de \\(n\\) ?",
     answer:"2^n", accepted:["2^n","2 puissance n"] },
   { cat:"Dénombrement",
-    statement:"C(n,k) = n!/(k!(n−k)!) compte le nombre de façons de choisir k éléments parmi n, sans tenir compte de l'ordre. Comment appelle-t-on ce nombre ?",
+    statement:"\\(\\dbinom{n}{k} = \\dfrac{n!}{k!(n-k)!}\\) compte le nombre de façons de choisir \\(k\\) éléments parmi \\(n\\), sans tenir compte de l'ordre. Comment appelle-t-on ce nombre ?",
     answer:"Coefficient binomial (combinaison)", accepted:["coefficient binomial","combinaison","combinaisons"] },
   { cat:"Dénombrement",
-    statement:"n!/(n−k)! compte le nombre de façons de choisir k éléments parmi n, en tenant compte de l'ordre. Comment appelle-t-on cela ?",
+    statement:"\\(\\dfrac{n!}{(n-k)!}\\) compte le nombre de façons de choisir \\(k\\) éléments parmi \\(n\\), en tenant compte de l'ordre. Comment appelle-t-on cela ?",
     answer:"Arrangement", accepted:["arrangement","arrangements"] },
+
+  { cat:"Dénombrement",
+    statement:"Combien y a-t-il de bijections d'un ensemble à \\(n\\) éléments sur lui-même ?",
+    answer:"n!", accepted:["n!"] },
+  { cat:"Dénombrement",
+    statement:"Cette formule donne \\(|A\\cup B| = |A|+|B|-|A\\cap B|\\). Quel est son nom ?",
+    answer:"Formule du crible (inclusion-exclusion)", accepted:["crible","inclusion exclusion"] },
 
   // ---------------- PROBABILITÉS ----------------
   { cat:"Probabilités",
-    statement:"Pour un système complet d'événements (Aᵢ) : P(B) = Σ P(B|Aᵢ)·P(Aᵢ). Quel est le nom de cette formule ?",
+    statement:"Pour un système complet d'événements \\((A_i)\\) : \\(P(B) = \\displaystyle\\sum_i P(B|A_i)\\cdot P(A_i)\\). Quel est le nom de cette formule ?",
     answer:"Formule des probabilités totales", accepted:["probabilites totales"] },
   { cat:"Probabilités",
-    statement:"Cette formule permet d'exprimer P(A|B) en fonction de P(B|A), P(A) et P(B). Quel est son nom ?",
+    statement:"Cette formule permet d'exprimer \\(P(A|B)\\) en fonction de \\(P(B|A)\\), \\(P(A)\\) et \\(P(B)\\). Quel est son nom ?",
     answer:"Formule de Bayes", accepted:["bayes"] },
   { cat:"Probabilités",
-    statement:"Pour X variable aléatoire positive : P(X≥a) ≤ E(X)/a. Quel est le nom de cette inégalité ?",
+    statement:"Pour \\(X\\) variable aléatoire positive : \\(P(X\\ge a) \\le \\dfrac{E(X)}{a}\\). Quel est le nom de cette inégalité ?",
     answer:"Inégalité de Markov", accepted:["markov"] },
   { cat:"Probabilités",
-    statement:"P(|X−E(X)|≥a) ≤ Var(X)/a². Quel est le nom de cette inégalité ?",
+    statement:"\\(P(|X-E(X)|\\ge a) \\le \\dfrac{\\mathrm{Var}(X)}{a^2}\\). Quel est le nom de cette inégalité ?",
     answer:"Inégalité de Bienaymé-Tchebychev", accepted:["bienayme tchebychev","tchebychev"] },
   { cat:"Probabilités",
-    statement:"Pour X, Y indépendantes : E(XY) = E(X)·E(Y). Quelle propriété des variables aléatoires permet cela (un mot) ?",
+    statement:"Pour \\(X, Y\\) indépendantes : \\(E(XY) = E(X)\\cdot E(Y)\\). Quelle propriété des variables aléatoires permet cela (un mot) ?",
     answer:"Indépendance", accepted:["independance","independantes"] },
+
+  { cat:"Probabilités",
+    statement:"Cette formule donne \\(\\mathrm{Var}(X) = E(X^2) - E(X)^2\\). Quel est son nom ?",
+    answer:"Formule de König-Huygens", accepted:["konig huygens","koenig huygens"] },
+  { cat:"Probabilités",
+    statement:"\\(E(aX+b) = a\\cdot E(X) + b\\). Comment appelle-t-on cette propriété de l'espérance ?",
+    answer:"Linéarité (de l'espérance)", accepted:["linearite"] },
+  { cat:"Probabilités",
+    statement:"La somme de \\(n\\) variables de Bernoulli indépendantes de même paramètre \\(p\\) suit une loi... (complète)",
+    answer:"Loi binomiale", accepted:["binomiale"] },
 
   // ---------------- SÉRIES ----------------
   { cat:"Séries",
-    statement:"Pour une série à termes positifs, on étudie la limite de uₙ₊₁/uₙ. Quel est le nom de cette règle ?",
+    statement:"Pour une série à termes positifs, on étudie la limite de \\(\\dfrac{u_{n+1}}{u_n}\\). Quel est le nom de cette règle ?",
     answer:"Règle de d'Alembert", accepted:["d'alembert","dalembert"] },
   { cat:"Séries",
-    statement:"Pour f positive et décroissante, on compare Σf(n) à ∫f(t)dt. Quel est le nom de ce critère ?",
+    statement:"Pour \\(f\\) positive et décroissante, on compare \\(\\displaystyle\\sum f(n)\\) à \\(\\displaystyle\\int f(t)\\,dt\\). Quel est le nom de ce critère ?",
     answer:"Comparaison série-intégrale", accepted:["serie integrale","comparaison serie integrale"] },
   { cat:"Séries",
-    statement:"Si Σ|uₙ| converge, alors Σuₙ converge nécessairement. Quel est le nom de cette notion ?",
+    statement:"Si \\(\\displaystyle\\sum |u_n|\\) converge, alors \\(\\displaystyle\\sum u_n\\) converge nécessairement. Quel est le nom de cette notion ?",
     answer:"Convergence absolue", accepted:["convergence absolue","absolue"] },
+
+  { cat:"Séries",
+    statement:"Pour une série à termes positifs, on étudie la limite de \\((u_n)^{1/n}\\). Quel est le nom de cette règle ?",
+    answer:"Règle de Cauchy", accepted:["cauchy","regle de cauchy"] },
+  { cat:"Séries",
+    statement:"Si \\((u_n)\\) décroît vers \\(0\\), alors \\(\\displaystyle\\sum (-1)^n u_n\\) converge. Quel est le nom de ce critère ?",
+    answer:"Critère des séries alternées (Leibniz)", accepted:["series alternees","leibniz"] },
 
   // ---------------- ESPACE PRÉHILBERTIEN ----------------
   { cat:"Espace préhilbertien",
     statement:"Ce procédé construit, à partir d'une base, une base orthonormée engendrant les mêmes espaces successifs. Quel est son nom ?",
     answer:"Procédé de Gram-Schmidt", accepted:["gram schmidt"] },
   { cat:"Espace préhilbertien",
-    statement:"|<x,y>| ≤ ||x||·||y||. Quel est le nom de cette inégalité ?",
+    statement:"\\(|\\langle x,y\\rangle| \\le \\|x\\|\\cdot\\|y\\|\\). Quel est le nom de cette inégalité ?",
     answer:"Inégalité de Cauchy-Schwarz", accepted:["cauchy schwarz"] },
   { cat:"Espace préhilbertien",
-    statement:"Si x et y sont orthogonaux, alors ||x+y||² = ||x||² + ||y||². Quel est le nom de ce théorème ?",
+    statement:"Si \\(x\\) et \\(y\\) sont orthogonaux, alors \\(\\|x+y\\|^2 = \\|x\\|^2 + \\|y\\|^2\\). Quel est le nom de ce théorème ?",
     answer:"Théorème de Pythagore", accepted:["pythagore"] },
   { cat:"Espace préhilbertien",
-    statement:"Pour tout x et F sous-espace de dimension finie, il existe un unique vecteur de F qui minimise ||x−p||. Quel est le nom de ce théorème ?",
+    statement:"Pour tout \\(x\\) et \\(F\\) sous-espace de dimension finie, il existe un unique vecteur de \\(F\\) qui minimise \\(\\|x-p\\|\\). Quel est le nom de ce théorème ?",
     answer:"Théorème de projection orthogonale", accepted:["projection orthogonale"] },
   { cat:"Espace préhilbertien",
-    statement:"||x+y|| ≤ ||x|| + ||y||. Quel est le nom de cette inégalité (pour une norme) ?",
-    answer:"Inégalité de Minkowski (triangulaire)", accepted:["minkowski","inegalite triangulaire"] },
+    statement:"\\(\\|x\\| = \\sqrt{\\langle x,x\\rangle}\\). Comment appelle-t-on la norme construite ainsi à partir d'un produit scalaire ?",
+    answer:"Norme euclidienne", accepted:["norme euclidienne","norme associee au produit scalaire"] },
+  { cat:"Espace préhilbertien",
+    statement:"Dans l'inégalité de Cauchy-Schwarz \\(|\\langle x,y\\rangle| \\le \\|x\\|\\cdot\\|y\\|\\), l'égalité a lieu si et seulement si \\(x\\) et \\(y\\) sont... (complète)",
+    answer:"Colinéaires (liés)", accepted:["colineaires","lies"] },
 
   // ---------------- INTÉGRATION ----------------
   { cat:"Intégration",
     statement:"Ce théorème relie intégration et primitivation d'une fonction continue. Quel est son nom ?",
     answer:"Théorème fondamental de l'analyse", accepted:["fondamental de l'analyse"] },
   { cat:"Intégration",
-    statement:"Pour f continue sur [a,b] : |∫_a^b f| ≤ (b−a)·sup|f|. Quel est le nom de cette inégalité ?",
+    statement:"Pour \\(f\\) continue sur \\([a,b]\\) : \\(\\left|\\displaystyle\\int_a^b f\\right| \\le (b-a)\\cdot\\sup|f|\\). Quel est le nom de cette inégalité ?",
     answer:"Inégalité de la moyenne", accepted:["inegalite de la moyenne","moyenne"] },
   { cat:"Intégration",
-    statement:"∫_1^{+∞} dt/t^α converge si et seulement si α>1. Quel est le nom de ce critère ?",
-    answer:"Critère de Riemann", accepted:["riemann"] },
+    statement:"Cette technique de calcul d'intégrale repose sur la formule \\(\\displaystyle\\int u'v = [uv] - \\int uv'\\). Quel est son nom ?",
+    answer:"Intégration par parties", accepted:["integration par parties","ipp"] },
   { cat:"Intégration",
-    statement:"Pour 0≤f≤g, si ∫g converge alors ∫f converge aussi. Quel est le nom de ce critère ?",
-    answer:"Critère de comparaison", accepted:["comparaison"] },
+    statement:"Cette technique transforme \\(\\displaystyle\\int f(\\varphi(t))\\varphi'(t)\\,dt\\) en une intégrale par rapport à la variable \\(u=\\varphi(t)\\). Quel est son nom ?",
+    answer:"Changement de variable", accepted:["changement de variable","substitution"] },
+  { cat:"Intégration",
+    statement:"Ces sommes, construites en découpant \\([a,b]\\) en \\(n\\) rectangles, convergent vers \\(\\displaystyle\\int_a^b f\\) quand \\(n\\to\\infty\\). Quel est leur nom ?",
+    answer:"Sommes de Riemann", accepted:["sommes de riemann","rectangles"] },
 
   // ---------------- ARITHMÉTIQUE ----------------
   { cat:"Arithmétique",
-    statement:"a et b sont premiers entre eux si et seulement s'il existe des entiers u,v tels que au+bv=1. Quel est le nom de ce théorème ?",
+    statement:"\\(a\\) et \\(b\\) sont premiers entre eux si et seulement s'il existe des entiers \\(u,v\\) tels que \\(au+bv=1\\). Quel est le nom de ce théorème ?",
     answer:"Théorème de Bézout", accepted:["bezout"] },
   { cat:"Arithmétique",
-    statement:"Si a divise bc et que a est premier avec b, alors a divise c. Quel est le nom de ce théorème ?",
+    statement:"Si \\(a\\) divise \\(bc\\) et que \\(a\\) est premier avec \\(b\\), alors \\(a\\) divise \\(c\\). Quel est le nom de ce théorème ?",
     answer:"Théorème de Gauss", accepted:["gauss"] },
   { cat:"Arithmétique",
-    statement:"Tout entier n≥2 se décompose de façon unique en produit de nombres premiers (à l'ordre près). Quel est le nom de ce théorème ?",
+    statement:"Tout entier \\(n\\ge 2\\) se décompose de façon unique en produit de nombres premiers (à l'ordre près). Quel est le nom de ce théorème ?",
     answer:"Théorème fondamental de l'arithmétique", accepted:["fondamental de l'arithmetique"] },
   { cat:"Arithmétique",
-    statement:"Si p est premier et a non divisible par p, alors a^(p−1)≡1 (mod p). Quel est le nom de ce théorème ?",
+    statement:"Si \\(p\\) est premier et \\(a\\) non divisible par \\(p\\), alors \\(a^{p-1}\\equiv 1 \\pmod{p}\\). Quel est le nom de ce théorème ?",
     answer:"Petit théorème de Fermat", accepted:["fermat"] },
+  { cat:"Arithmétique",
+    statement:"Cet algorithme calcule le pgcd de deux entiers par divisions euclidiennes successives. Quel est son nom ?",
+    answer:"Algorithme d'Euclide", accepted:["euclide"] },
+  { cat:"Arithmétique",
+    statement:"Pour deux entiers naturels non nuls \\(a, b\\) : \\(\\mathrm{pgcd}(a,b) \\times \\mathrm{ppcm}(a,b) = \\,?\\) (réponds par 'ab' ou 'produit')",
+    answer:"a × b (le produit ab)", accepted:["ab","a*b","produit"] },
 ];
 
 // ---------- TEXT MATCHING (tolérant accents / casse / fautes de frappe) ----------
@@ -703,6 +876,34 @@ function setMode(m){
   onlineStatus.textContent = '';
 }
 
+document.getElementById('btn-show-stats').addEventListener('click', async () => {
+  const panel = document.getElementById('stats-panel');
+  if(panel.classList.contains('show')){ panel.classList.remove('show'); return; }
+  panel.classList.add('show');
+  panel.textContent = 'Chargement…';
+  try{
+    const snap = await getDoc(doc(db,'stats',myId));
+    if(!snap.exists()){
+      panel.textContent = "Pas encore de partie en ligne enregistrée — joue une partie en ligne pour commencer à accumuler des stats !";
+      return;
+    }
+    const s = snap.data();
+    const winRate = s.gamesPlayed ? Math.round(100 * (s.wins||0) / s.gamesPlayed) : 0;
+    const accuracy = s.totalAnswered ? Math.round(100 * (s.totalCorrect||0) / s.totalAnswered) : 0;
+    panel.innerHTML = `
+      <div class="stats-grid">
+        <div><span class="sv">${s.gamesPlayed||0}</span><span class="sl">Parties</span></div>
+        <div><span class="sv">${s.wins||0}</span><span class="sl">Victoires</span></div>
+        <div><span class="sv">${winRate}%</span><span class="sl">Taux de victoire</span></div>
+        <div><span class="sv">${accuracy}%</span><span class="sl">Précision</span></div>
+        <div><span class="sv">${s.bestStreakEver||0}</span><span class="sl">Meilleure série</span></div>
+        <div><span class="sv">${s.bestScoreEver||0}</span><span class="sl">Meilleur score</span></div>
+      </div>`;
+  }catch(e){
+    panel.textContent = 'Erreur de chargement des statistiques.';
+  }
+});
+
 // ---------- LOCAL MULTIPLAYER SETUP ----------
 const playersListDiv = document.getElementById('players-list');
 
@@ -813,6 +1014,7 @@ function loadQuestion(){
   document.getElementById('progress-fill').style.width = `${(current/order.length)*100}%`;
   document.getElementById('q-cat').textContent = qData.cat;
   document.getElementById('q-text').textContent = qData.statement;
+  renderMath(document.getElementById('q-text'));
   document.getElementById('feedback-row').textContent = '';
   document.getElementById('turn-line').textContent = players.length > 1 ? `Au tour de ${activePlayer.name}` : '';
   renderPlayersBar();
@@ -922,6 +1124,7 @@ answerInput.addEventListener('keydown', (e) => {
 function endGame(forcedWinner){
   document.getElementById('progress-fill').style.width = '100%';
   showScreen(screenEnd);
+  document.getElementById('chat-box-end').style.display = 'none';
 
   const isMulti = players.length > 1;
   const winnerBanner = document.getElementById('winner-banner');
@@ -1010,10 +1213,15 @@ let roomData = null;
 let onlinePlayersMap = {};
 let roomUnsub = null;
 let playersUnsub = null;
+let messagesUnsub = null;
 let hostLoopInterval = null;
+let modLoopInterval = null;
+let heartbeatInterval = null;
 let hostAdvancing = false;
 let lastLoadedIndex = -1;
 let myStreak = 0, myBestStreak = 0, myScore = 0, myCorrect = 0;
+let myAnsweredCount = 0;
+let statsRecorded = false;
 
 document.getElementById('btn-create-room').addEventListener('click', async () => {
   const name = document.getElementById('host-name-input').value.trim();
@@ -1024,12 +1232,14 @@ document.getElementById('btn-create-room').addEventListener('click', async () =>
     const code = generateRoomCode();
     myName = name; isHost = true; roomCode = code;
     myScore=0; myStreak=0; myBestStreak=0; myCorrect=0; lastLoadedIndex=-1;
+    myAnsweredCount=0; statsRecorded=false;
     await setDoc(doc(db,'rooms',code), {
       status:'lobby', hostId: myId, order: [], currentIndex: -1,
-      questionStartedAt: null, winScore: 3000, winnerId: null, createdAt: serverTimestamp()
+      questionStartedAt: null, winScore: 3000, winnerId: null, bannedIds: [], createdAt: serverTimestamp()
     });
     await setDoc(doc(db,'rooms',code,'players',myId), {
-      name, score:0, streak:0, bestStreak:0, correct:0, lastAnsweredIndex:-1, joinedAt: serverTimestamp()
+      name, score:0, streak:0, bestStreak:0, correct:0, lastAnsweredIndex:-1,
+      joinedAt: serverTimestamp(), lastSeen: serverTimestamp()
     });
     enterLobby();
   }catch(e){
@@ -1058,10 +1268,17 @@ document.getElementById('btn-join-room').addEventListener('click', async () => {
       onlineError.textContent = 'Cette partie a déjà commencé.';
       return;
     }
+    if(Array.isArray(data.bannedIds) && data.bannedIds.includes(myId)){
+      onlineStatus.textContent = '';
+      onlineError.textContent = 'Tu as été banni de cette salle.';
+      return;
+    }
     myName = name; isHost = (data.hostId === myId); roomCode = code;
     myScore=0; myStreak=0; myBestStreak=0; myCorrect=0; lastLoadedIndex=-1;
+    myAnsweredCount=0; statsRecorded=false;
     await setDoc(doc(db,'rooms',code,'players',myId), {
-      name, score:0, streak:0, bestStreak:0, correct:0, lastAnsweredIndex:-1, joinedAt: serverTimestamp()
+      name, score:0, streak:0, bestStreak:0, correct:0, lastAnsweredIndex:-1,
+      joinedAt: serverTimestamp(), lastSeen: serverTimestamp()
     });
     enterLobby();
   }catch(e){
@@ -1079,7 +1296,93 @@ function enterLobby(){
   showScreen(screenLobby);
   subscribeRoom();
   subscribePlayers();
+  subscribeMessages();
+  startHeartbeat();
+  if(isHost) startHostModerationLoop();
 }
+
+function startHeartbeat(){
+  if(heartbeatInterval) return;
+  heartbeatInterval = setInterval(() => {
+    if(!roomCode) return;
+    updateDoc(doc(db,'rooms',roomCode,'players',myId), { lastSeen: serverTimestamp() }).catch(()=>{});
+  }, 15000);
+}
+
+function startHostModerationLoop(){
+  if(modLoopInterval) return;
+  modLoopInterval = setInterval(checkAfkPlayers, 5000);
+}
+
+function checkAfkPlayers(){
+  if(!isHost || !roomCode || !roomData) return;
+  const now = Date.now();
+  Object.entries(onlinePlayersMap).forEach(([id, p]) => {
+    if(id === myId) return;
+    const ref = p.lastSeen || p.joinedAt;
+    const lastSeenMillis = ref ? ref.toMillis() : now;
+    if(now - lastSeenMillis > 5*60*1000){
+      deleteDoc(doc(db,'rooms',roomCode,'players',id)).catch(()=>{});
+    }
+  });
+}
+
+function banPlayer(id){
+  if(!isHost || !roomCode || id === myId) return;
+  deleteDoc(doc(db,'rooms',roomCode,'players',id)).catch(()=>{});
+  updateDoc(doc(db,'rooms',roomCode), { bannedIds: arrayUnion(id) }).catch(()=>{});
+}
+
+function subscribeMessages(){
+  if(messagesUnsub) messagesUnsub();
+  const q = query(collection(db,'rooms',roomCode,'messages'), orderBy('sentAt','asc'), limit(100));
+  messagesUnsub = onSnapshot(q, (snap) => {
+    const msgs = [];
+    snap.forEach(d => msgs.push(d.data()));
+    renderChatMessages(msgs);
+  });
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderChatMessages(msgs){
+  ['chat-messages-lobby','chat-messages-end'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML = '';
+    msgs.forEach(m => {
+      const row = document.createElement('div');
+      row.className = 'chat-msg' + (m.senderId === myId ? ' me' : '');
+      row.innerHTML = `<span class="chat-name">${escapeHtml(m.name || '?')} :</span> ${escapeHtml(m.text || '')}`;
+      el.appendChild(row);
+    });
+    el.scrollTop = el.scrollHeight;
+  });
+}
+
+async function sendChat(inputId){
+  const input = document.getElementById(inputId);
+  const text = input.value.trim();
+  if(!text || !roomCode) return;
+  input.value = '';
+  try{
+    await addDoc(collection(db,'rooms',roomCode,'messages'), {
+      name: myName, senderId: myId, text: text.slice(0,200), sentAt: serverTimestamp()
+    });
+  }catch(e){ /* ignore */ }
+}
+document.getElementById('chat-send-lobby').addEventListener('click', () => sendChat('chat-input-lobby'));
+document.getElementById('chat-input-lobby').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){ e.preventDefault(); sendChat('chat-input-lobby'); }
+});
+document.getElementById('chat-send-end').addEventListener('click', () => sendChat('chat-input-end'));
+document.getElementById('chat-input-end').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){ e.preventDefault(); sendChat('chat-input-end'); }
+});
 
 function subscribeRoom(){
   if(roomUnsub) roomUnsub();
@@ -1104,7 +1407,15 @@ function renderLobbyPlayers(){
   Object.entries(onlinePlayersMap).forEach(([id,p]) => {
     const tag = document.createElement('div');
     tag.className = 'lobby-player-tag' + (roomData && id === roomData.hostId ? ' host' : '');
-    tag.textContent = p.name;
+    tag.innerHTML = `<span>${escapeHtml(p.name)}</span>`;
+    if(isHost && id !== myId){
+      const ban = document.createElement('span');
+      ban.className = 'ban-btn';
+      ban.title = 'Bannir ce joueur';
+      ban.textContent = '🚫';
+      ban.addEventListener('click', () => banPlayer(id));
+      tag.appendChild(ban);
+    }
     div.appendChild(tag);
   });
 }
@@ -1185,10 +1496,14 @@ document.getElementById('btn-lobby-leave').addEventListener('click', () => {
 function cleanupOnline(){
   if(roomUnsub){ roomUnsub(); roomUnsub = null; }
   if(playersUnsub){ playersUnsub(); playersUnsub = null; }
+  if(messagesUnsub){ messagesUnsub(); messagesUnsub = null; }
   if(hostLoopInterval){ clearInterval(hostLoopInterval); hostLoopInterval = null; }
+  if(modLoopInterval){ clearInterval(modLoopInterval); modLoopInterval = null; }
+  if(heartbeatInterval){ clearInterval(heartbeatInterval); heartbeatInterval = null; }
   clearInterval(timerInterval);
   roomCode = null; roomData = null; onlinePlayersMap = {}; isHost = false;
   lastLoadedIndex = -1; myStreak = 0; myBestStreak = 0; myScore = 0; myCorrect = 0;
+  myAnsweredCount = 0; statsRecorded = false;
 }
 
 function renderOnlinePlayersBar(){
@@ -1200,6 +1515,14 @@ function renderOnlinePlayersBar(){
     const chip = document.createElement('div');
     chip.className = 'player-score-chip' + (p.id === myId ? ' me' : '');
     chip.innerHTML = `<span class="nm">${p.name}${p.id===myId ? ' (toi)' : ''}</span><span class="sc">${p.score||0}</span>`;
+    if(isHost && p.id !== myId){
+      const ban = document.createElement('span');
+      ban.className = 'ban-btn';
+      ban.title = 'Bannir ce joueur';
+      ban.textContent = '🚫';
+      ban.addEventListener('click', () => banPlayer(p.id));
+      chip.appendChild(ban);
+    }
     bar.appendChild(chip);
   });
 }
@@ -1215,6 +1538,7 @@ function loadOnlineQuestion(){
   document.getElementById('progress-fill').style.width = `${(roomData.currentIndex/roomData.order.length)*100}%`;
   document.getElementById('q-cat').textContent = qData.cat;
   document.getElementById('q-text').textContent = qData.statement;
+  renderMath(document.getElementById('q-text'));
   document.getElementById('feedback-row').textContent = '';
   document.getElementById('turn-line').textContent = '';
   renderOnlinePlayersBar();
@@ -1251,6 +1575,7 @@ async function submitOnlineAnswer(timedOut, passed){
   if(answered) return;
   answered = true;
   clearInterval(timerInterval);
+  myAnsweredCount++;
 
   const qIndex = roomData.order[roomData.currentIndex];
   const qData = QUESTIONS[qIndex];
@@ -1358,7 +1683,34 @@ function showOnlineEnd(){
   } else {
     sameBtn.style.display = 'none';
   }
+  document.getElementById('chat-box-end').style.display = '';
   renderOnlineLeaderboard();
+  recordMyStats();
+}
+
+async function recordMyStats(){
+  if(statsRecorded) return;
+  statsRecorded = true;
+  try{
+    const scores = Object.values(onlinePlayersMap).map(p => p.score || 0);
+    const maxScore = scores.length ? Math.max(...scores) : 0;
+    const won = myScore > 0 && myScore >= maxScore;
+    const ref = doc(db,'stats',myId);
+    const snap = await getDoc(ref);
+    const prev = snap.exists() ? snap.data() : {
+      gamesPlayed:0, wins:0, totalCorrect:0, totalAnswered:0, bestStreakEver:0, bestScoreEver:0
+    };
+    await setDoc(ref, {
+      name: myName,
+      gamesPlayed: (prev.gamesPlayed||0) + 1,
+      wins: (prev.wins||0) + (won ? 1 : 0),
+      totalCorrect: (prev.totalCorrect||0) + myCorrect,
+      totalAnswered: (prev.totalAnswered||0) + myAnsweredCount,
+      bestStreakEver: Math.max(prev.bestStreakEver||0, myBestStreak),
+      bestScoreEver: Math.max(prev.bestScoreEver||0, myScore),
+      lastPlayed: serverTimestamp()
+    });
+  }catch(e){ /* statistiques non bloquantes en cas d'erreur réseau */ }
 }
 
 function renderOnlineLeaderboard(){
