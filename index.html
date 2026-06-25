@@ -1029,7 +1029,7 @@ document.getElementById('btn-create-room').addEventListener('click', async () =>
       questionStartedAt: null, winScore: 3000, winnerId: null, createdAt: serverTimestamp()
     });
     await setDoc(doc(db,'rooms',code,'players',myId), {
-      name, score:0, streak:0, bestStreak:0, correct:0, joinedAt: serverTimestamp()
+      name, score:0, streak:0, bestStreak:0, correct:0, lastAnsweredIndex:-1, joinedAt: serverTimestamp()
     });
     enterLobby();
   }catch(e){
@@ -1061,7 +1061,7 @@ document.getElementById('btn-join-room').addEventListener('click', async () => {
     myName = name; isHost = (data.hostId === myId); roomCode = code;
     myScore=0; myStreak=0; myBestStreak=0; myCorrect=0; lastLoadedIndex=-1;
     await setDoc(doc(db,'rooms',code,'players',myId), {
-      name, score:0, streak:0, bestStreak:0, correct:0, joinedAt: serverTimestamp()
+      name, score:0, streak:0, bestStreak:0, correct:0, lastAnsweredIndex:-1, joinedAt: serverTimestamp()
     });
     enterLobby();
   }catch(e){
@@ -1113,6 +1113,7 @@ function handlePlayersUpdate(){
   if(screenLobby.classList.contains('active')) renderLobbyPlayers();
   if(screenGame.classList.contains('active') && mode==='online') renderOnlinePlayersBar();
   if(screenEnd.classList.contains('active') && mode==='online') renderOnlineLeaderboard();
+  if(isHost) checkAllAnswered();
 }
 
 function handleRoomUpdate(){
@@ -1126,6 +1127,7 @@ function handleRoomUpdate(){
     }
     if(roomData.currentIndex !== lastLoadedIndex){
       lastLoadedIndex = roomData.currentIndex;
+      advanceScheduled = false;
       loadOnlineQuestion();
     }
     if(isHost) maybeStartHostLoop();
@@ -1155,7 +1157,7 @@ async function resetRoomSameLobby(){
     });
     const ids = Object.keys(onlinePlayersMap);
     await Promise.all(ids.map(id => updateDoc(doc(db,'rooms',roomCode,'players',id), {
-      score:0, streak:0, bestStreak:0, correct:0
+      score:0, streak:0, bestStreak:0, correct:0, lastAnsweredIndex:-1
     })));
   }catch(e){
     document.getElementById('lobby-error').textContent = 'Erreur : ' + e.message;
@@ -1288,14 +1290,30 @@ async function submitOnlineAnswer(timedOut, passed){
 
   try{
     await updateDoc(doc(db,'rooms',roomCode,'players',myId), {
-      score: myScore, streak: myStreak, bestStreak: myBestStreak, correct: myCorrect
+      score: myScore, streak: myStreak, bestStreak: myBestStreak, correct: myCorrect,
+      lastAnsweredIndex: roomData.currentIndex
     });
   }catch(e){ /* réseau instable : le score local reste correct, ressynchronisation au prochain envoi */ }
 }
 
+let advanceScheduled = false;
+
 function maybeStartHostLoop(){
   if(hostLoopInterval) return;
   hostLoopInterval = setInterval(hostTick, 600);
+}
+
+function checkAllAnswered(){
+  if(!isHost || !roomData || roomData.status !== 'playing' || hostAdvancing || advanceScheduled) return;
+  if(roomData.currentIndex == null || roomData.currentIndex < 0) return;
+  const ids = Object.keys(onlinePlayersMap);
+  if(ids.length === 0) return;
+  const allAnswered = ids.every(id => onlinePlayersMap[id].lastAnsweredIndex === roomData.currentIndex);
+  if(allAnswered){
+    advanceScheduled = true;
+    // petit délai pour laisser le temps de voir le dernier retour avant de passer à la suite
+    setTimeout(() => { advanceRound(); }, 900);
+  }
 }
 
 async function hostTick(){
@@ -1304,7 +1322,13 @@ async function hostTick(){
   const startedMillis = roomData.questionStartedAt.toMillis();
   const elapsed = Date.now() - startedMillis;
   if(elapsed < (TIME_PER_Q*1000 + 500)) return;
+  advanceRound();
+}
+
+async function advanceRound(){
+  if(hostAdvancing) return;
   hostAdvancing = true;
+  advanceScheduled = false;
   try{
     let winnerId = null, winnerScore = -1;
     Object.entries(onlinePlayersMap).forEach(([id,p]) => {
