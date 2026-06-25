@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MathSauce — MPSI Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B1220;
+    --surface:#121B2E;
+    --surface2:#17223A;
+    --text:#E8E6E1;
+    --muted:#8B93A7;
+    --gold:#D4A843;
+    --blue:#5B8DEF;
+    --coral:#E2725B;
+    --line: rgba(91,141,239,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--line) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0/40px 40px,
+      radial-gradient(circle at 20% 0%, #14213A 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+  .app{ width:100%; max-width:680px; }
+  .brand{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; }
+  .brand h1{ font-family:'Newsreader', serif; font-weight:600; font-size:28px; letter-spacing:0.3px; margin:0; color:var(--text); }
+  .brand h1 .sauce{ color:var(--gold); font-style:italic; }
+  .brand .tag{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; }
+
+  .screen{display:none;}
+  .screen.active{display:block;}
+
+  /* START */
+  .start-card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:36px 32px; text-align:center; }
+  .start-card p.lede{ color:var(--muted); font-size:15px; line-height:1.6; max-width:440px; margin:0 auto 26px; }
+  .cat-chips{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:30px; }
+  .chip{ font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:0.8px; padding:6px 12px; border-radius:20px; border:1px solid var(--line); color:var(--muted); }
+  button{ font-family:'IBM Plex Sans', sans-serif; cursor:pointer; border:none; }
+  .btn-primary{ background:var(--gold); color:#16110A; font-weight:600; font-size:16px; padding:14px 36px; border-radius:10px; transition:transform .15s ease, box-shadow .15s ease; }
+  .btn-primary:hover{ transform:translateY(-2px); box-shadow:0 8px 22px rgba(212,168,67,0.25);}
+  .btn-primary:disabled{ opacity:0.5; cursor:default; transform:none; box-shadow:none; }
+  .btn-ghost{ background:transparent; color:var(--muted); font-size:14px; padding:10px 20px; border:1px solid var(--line); border-radius:10px; margin-top:14px; }
+  .btn-ghost:hover{ color:var(--text); border-color:var(--blue); }
+
+  /* MODE TOGGLE */
+  .mode-toggle{ display:flex; gap:8px; justify-content:center; margin-bottom:18px; flex-wrap:wrap; }
+  .mode-btn{ background:var(--surface2); color:var(--muted); border:1px solid var(--line); font-size:13px; font-weight:500; padding:9px 16px; border-radius:9px; transition:all .15s ease; }
+  .mode-btn:hover{ color:var(--text); }
+  .mode-btn.active{ background:rgba(212,168,67,0.14); border-color:var(--gold); color:var(--gold); }
+
+  /* PLAYERS SETUP (local multi) */
+  .players-setup{ display:none; background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:22px; text-align:left; }
+  .players-setup.show{ display:block; }
+  .players-add-row{ display:flex; gap:8px; margin-bottom:12px; }
+  .players-add-row input{ flex:1; background:var(--surface); border:1px solid var(--line); border-radius:8px; color:var(--text); font-family:'IBM Plex Sans', sans-serif; font-size:14px; padding:9px 12px; }
+  .players-add-row input:focus{ outline:none; border-color:var(--blue); }
+  .btn-add-player{ background:var(--blue); color:#0B1220; font-weight:600; font-size:13px; padding:0 18px; border-radius:8px; height:40px; }
+  .players-list{ display:flex; flex-wrap:wrap; gap:8px; min-height:8px; margin-bottom:6px; }
+  .player-tag{ display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:6px 8px 6px 14px; font-size:13px; color:var(--text); }
+  .player-tag .rm{ cursor:pointer; color:var(--muted); font-family:'IBM Plex Mono', monospace; font-size:13px; width:18px; height:18px; display:flex; align-items:center; justify-content:center; border-radius:50%; }
+  .player-tag .rm:hover{ color:var(--coral); background:rgba(226,114,91,0.14); }
+  .setup-error{ color:var(--coral); font-size:12.5px; font-family:'IBM Plex Mono', monospace; min-height:16px; margin-bottom:4px; }
+  .winscore-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; padding-top:12px; border-top:1px dashed var(--line); }
+  .winscore-row label{ font-size:13px; color:var(--muted); }
+  .winscore-row input{ width:110px; background:var(--surface); border:1px solid var(--line); border-radius:8px; color:var(--gold); font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:14px; padding:7px 10px; text-align:right; }
+  .winscore-row input:focus{ outline:none; border-color:var(--gold); }
+
+  /* ONLINE SETUP */
+  .online-setup{ display:none; text-align:left; margin-bottom:22px; }
+  .online-setup.show{ display:block; }
+  .online-block{ background:var(--surface2); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:10px; }
+  .online-block h4{ margin:0 0 10px; font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--blue); }
+  .online-block input{ width:100%; background:var(--surface); border:1px solid var(--line); border-radius:8px; color:var(--text); font-family:'IBM Plex Sans', sans-serif; font-size:14px; padding:10px 12px; margin-bottom:8px; }
+  .online-block input:focus{ outline:none; border-color:var(--blue); }
+  .online-block input#join-code-input{ text-transform:uppercase; letter-spacing:2px; font-family:'IBM Plex Mono', monospace; }
+  .online-divider{ text-align:center; font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); margin:8px 0; text-transform:uppercase; letter-spacing:1px; }
+  .online-error{ color:var(--coral); font-size:12.5px; font-family:'IBM Plex Mono', monospace; min-height:16px; margin-top:4px; text-align:center; }
+  .online-status{ color:var(--blue); font-size:12.5px; font-family:'IBM Plex Mono', monospace; min-height:16px; margin-top:4px; text-align:center; }
+
+  /* LOBBY */
+  .room-code{ font-family:'IBM Plex Mono', monospace; font-size:42px; font-weight:600; color:var(--gold); letter-spacing:6px; margin:8px 0 6px; }
+  .lobby-players{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:18px 0; }
+  .lobby-player-tag{ background:var(--surface2); border:1px solid var(--line); border-radius:20px; padding:8px 16px; font-size:13.5px; color:var(--text); }
+  .lobby-player-tag.host::after{ content:" 👑"; }
+  .host-only-note{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); margin-top:8px; }
+
+  /* IN-GAME PLAYERS BAR */
+  .players-bar{ display:none; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+  .players-bar.show{ display:flex; }
+  .player-score-chip{ display:flex; align-items:center; gap:7px; background:var(--surface); border:1px solid var(--line); border-radius:20px; padding:6px 12px; font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--muted); transition:all .2s ease; }
+  .player-score-chip .nm{ color:var(--text); }
+  .player-score-chip .sc{ font-weight:600; color:var(--blue); }
+  .player-score-chip.active{ border-color:var(--gold); background:rgba(212,168,67,0.12); }
+  .player-score-chip.active .sc{ color:var(--gold); }
+  .player-score-chip.me{ border-color:var(--blue); }
+  .turn-line{ display:none; font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--gold); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px; }
+  .turn-line.show{ display:block; }
+
+  /* GAME HUD */
+  .hud{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--muted); }
+  .hud .score{ color:var(--gold); font-weight:600; }
+  .hud .streak{ color:var(--blue); }
+  .progress-track{ height:4px; background:var(--surface2); border-radius:2px; overflow:hidden; margin-bottom:18px; }
+  .progress-fill{ height:100%; width:100%; background:var(--blue); transform-origin:left; transition:width 0.05s linear, background 0.3s ease; }
+  .timer-row{ display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .timer-bar-track{ flex:1; height:8px; background:var(--surface2); border-radius:6px; overflow:hidden; }
+  .timer-bar-fill{ height:100%; background:linear-gradient(90deg, var(--gold), var(--coral)); width:100%; transition:width .08s linear; }
+  .timer-num{ font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--muted); width:34px; text-align:right; }
+
+  .q-card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:30px 28px; margin-bottom:18px; position:relative; overflow:hidden; }
+  .q-cat{ font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--blue); margin-bottom:10px; display:inline-block; }
+  .q-text{ font-family:'Newsreader', serif; font-size:20px; line-height:1.5; font-weight:500; color:var(--text); margin:0; }
+  .q-hint{ font-family:'IBM Plex Mono', monospace; font-size:11.5px; color:var(--muted); margin-top:14px; letter-spacing:0.3px; }
+  .qed-stamp{ position:absolute; top:24px; right:24px; font-family:'IBM Plex Mono', monospace; font-size:13px; font-weight:600; border:2px solid var(--gold); color:var(--gold); padding:3px 8px; border-radius:4px; opacity:0; transform:rotate(-8deg) scale(1.4); transition:all .28s cubic-bezier(.2,1.4,.4,1); pointer-events:none; }
+  .qed-stamp.show{ opacity:1; transform:rotate(-8deg) scale(1); }
+  .qed-stamp.wrong{ border-color:var(--coral); color:var(--coral); }
+
+  /* ANSWER INPUT (blind test) */
+  .answer-row{ display:flex; gap:10px; margin-bottom:8px; }
+  .answer-row input{
+    flex:1;
+    background:var(--surface2);
+    border:1px solid var(--line);
+    border-radius:10px;
+    color:var(--text);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:15px;
+    padding:14px 16px;
+  }
+  .answer-row input:focus{ outline:none; border-color:var(--blue); }
+  .answer-row input:disabled{ opacity:0.6; }
+  .answer-row input.correct{ border-color:var(--gold); background:rgba(212,168,67,0.1); color:var(--gold); }
+  .answer-row input.incorrect{ border-color:var(--coral); background:rgba(226,114,91,0.1); color:var(--coral); }
+  .btn-submit{ background:var(--gold); color:#16110A; font-weight:600; font-size:14.5px; padding:0 22px; border-radius:10px; }
+  .btn-submit:disabled{ opacity:0.4; cursor:default; }
+  .btn-pass{ background:var(--surface2); color:var(--muted); border:1px solid var(--line); font-size:13px; padding:0 16px; border-radius:10px; }
+  .btn-pass:hover:not(:disabled){ color:var(--coral); border-color:var(--coral); }
+  .btn-pass:disabled{ opacity:0.4; cursor:default; }
+  .answer-actions{ display:flex; justify-content:flex-end; margin-bottom:6px; }
+
+  .feedback-row{ min-height:38px; text-align:center; font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--muted); margin-bottom:4px; line-height:1.5; }
+
+  /* END */
+  .end-card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:38px 32px; text-align:center; }
+  .end-score{ font-family:'Newsreader', serif; font-size:56px; font-weight:600; color:var(--gold); margin:6px 0 2px; }
+  .end-label{ font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); }
+  .end-stats{ display:flex; justify-content:center; gap:28px; margin:26px 0 30px; flex-wrap:wrap; }
+  .stat{ text-align:center; }
+  .stat .v{ font-family:'IBM Plex Mono', monospace; font-size:20px; color:var(--blue); font-weight:600;}
+  .stat .l{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:2px;}
+  .recap{ text-align:left; max-height:220px; overflow-y:auto; margin-bottom:24px; border-top:1px solid var(--line); padding-top:14px; }
+  .recap-item{ display:flex; gap:10px; font-size:13px; padding:6px 0; color:var(--muted); border-bottom:1px dashed var(--line); }
+  .recap-item .mark{ width:14px; flex-shrink:0; }
+  .recap-item.ok .mark{ color:var(--gold); }
+  .recap-item.ko .mark{ color:var(--coral); }
+  .recap-item .lbl{ color:var(--text); }
+
+  .winner-banner{ display:none; font-family:'Newsreader', serif; font-size:22px; font-weight:600; color:var(--gold); margin-bottom:6px; }
+  .winner-banner.show{ display:block; }
+  .leaderboard{ display:none; text-align:left; margin:22px 0; }
+  .leaderboard.show{ display:block; }
+  .lb-row{ display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:10px; margin-bottom:6px; background:var(--surface2); border:1px solid var(--line); }
+  .lb-row.winner{ border-color:var(--gold); background:rgba(212,168,67,0.1); }
+  .lb-rank{ font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--muted); width:20px; }
+  .lb-name{ flex:1; font-size:14.5px; color:var(--text); font-weight:500; }
+  .lb-detail{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); }
+  .lb-score{ font-family:'IBM Plex Mono', monospace; font-size:15px; font-weight:600; color:var(--gold); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="brand">
+    <h1>Math<span class="sauce">Sauce</span></h1>
+    <span class="tag">MPSI Edition · Blind Test</span>
+  </div>
+
+  <!-- START SCREEN -->
+  <div class="screen active" id="screen-start">
+    <div class="start-card">
+      <p class="lede">On te donne l'énoncé d'un théorème, d'une formule ou d'un résultat du programme de MPSI : à toi de taper son nom le plus vite possible. Pas de QCM, juste ta mémoire.</p>
+
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="mode-solo" type="button">Solo</button>
+        <button class="mode-btn" id="mode-multi" type="button">Multi local</button>
+        <button class="mode-btn" id="mode-online" type="button">En ligne</button>
+      </div>
+
+      <div class="players-setup" id="players-setup">
+        <div class="players-add-row">
+          <input type="text" id="player-name-input" placeholder="Prénom du joueur" maxlength="16">
+          <button class="btn-add-player" id="btn-add-player" type="button">Ajouter</button>
+        </div>
+        <div class="players-list" id="players-list"></div>
+        <div class="setup-error" id="setup-error"></div>
+        <div class="winscore-row">
+          <label for="winscore-input">Score à atteindre pour gagner</label>
+          <input type="number" id="winscore-input" value="3000" step="500" min="500">
+        </div>
+      </div>
+
+      <div class="online-setup" id="online-setup">
+        <div class="online-block">
+          <h4>Créer une partie</h4>
+          <input type="text" id="host-name-input" placeholder="Ton prénom" maxlength="16">
+          <button class="btn-add-player" id="btn-create-room" type="button">Créer une salle</button>
+        </div>
+        <div class="online-divider">ou</div>
+        <div class="online-block">
+          <h4>Rejoindre une partie</h4>
+          <input type="text" id="join-code-input" placeholder="Code de la salle (ex : AB3KZ)" maxlength="6">
+          <input type="text" id="join-name-input" placeholder="Ton prénom" maxlength="16">
+          <button class="btn-add-player" id="btn-join-room" type="button">Rejoindre</button>
+        </div>
+        <div class="online-error" id="online-error"></div>
+        <div class="online-status" id="online-status"></div>
+      </div>
+
+      <div class="cat-chips" id="cat-chips">
+        <span class="chip">Ensembles</span>
+        <span class="chip">Sommes</span>
+        <span class="chip">Complexes</span>
+        <span class="chip">Équa diff</span>
+        <span class="chip">Réels & suites</span>
+        <span class="chip">Continuité / dérivabilité</span>
+        <span class="chip">Structures algébriques</span>
+        <span class="chip">Polynômes</span>
+        <span class="chip">Fractions rationnelles</span>
+        <span class="chip">DL & équivalents</span>
+        <span class="chip">Algèbre linéaire</span>
+        <span class="chip">Dénombrement</span>
+        <span class="chip">Probabilités</span>
+        <span class="chip">Séries</span>
+        <span class="chip">Espace préhilbertien</span>
+        <span class="chip">Intégration</span>
+        <span class="chip">Arithmétique</span>
+      </div>
+      <button class="btn-primary" id="btn-start">Lancer la partie</button>
+    </div>
+  </div>
+
+  <!-- LOBBY SCREEN (online mode) -->
+  <div class="screen" id="screen-lobby">
+    <div class="start-card">
+      <div class="end-label">Code de la partie</div>
+      <div class="room-code" id="room-code-display">-----</div>
+      <p class="lede">Partage ce code à tes amis : ils le tapent dans "Rejoindre une partie" depuis leur propre téléphone ou ordinateur.</p>
+      <div class="lobby-players" id="lobby-players"></div>
+      <div class="winscore-row" id="lobby-winscore-row">
+        <label for="lobby-winscore-input">Score à atteindre pour gagner</label>
+        <input type="number" id="lobby-winscore-input" value="3000" step="500" min="500">
+      </div>
+      <div class="host-only-note" id="lobby-wait-note">En attente que l'hôte lance la partie…</div>
+      <div class="setup-error" id="lobby-error"></div>
+      <button class="btn-primary" id="btn-lobby-start">Lancer la partie</button>
+      <br/>
+      <button class="btn-ghost" id="btn-lobby-leave">Quitter la salle</button>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div class="screen" id="screen-game">
+    <div class="players-bar" id="players-bar"></div>
+    <div class="turn-line" id="turn-line"></div>
+    <div class="hud">
+      <span>Question <span id="hud-qnum">1</span>/<span id="hud-qtotal">20</span></span>
+      <span class="streak" id="hud-streak"></span>
+      <span class="score">Score : <span id="hud-score">0</span></span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+    <div class="q-card" id="q-card">
+      <div class="qed-stamp" id="qed-stamp">∎ Q.E.D.</div>
+      <span class="q-cat" id="q-cat">Analyse</span>
+      <p class="q-text" id="q-text">Chargement…</p>
+      <div class="q-hint">Tape le nom du théorème, de la formule ou du résultat correspondant.</div>
+    </div>
+
+    <div class="timer-row">
+      <div class="timer-bar-track"><div class="timer-bar-fill" id="timer-fill"></div></div>
+      <div class="timer-num" id="timer-num">15s</div>
+    </div>
+
+    <div class="feedback-row" id="feedback-row"></div>
+
+    <div class="answer-row">
+      <input type="text" id="answer-input" placeholder="Ta réponse…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn-submit" id="btn-submit">Valider</button>
+    </div>
+    <div class="answer-actions">
+      <button class="btn-pass" id="btn-pass" type="button">Passer</button>
+    </div>
+  </div>
+
+  <!-- END SCREEN -->
+  <div class="screen" id="screen-end">
+    <div class="end-card">
+      <div class="winner-banner" id="winner-banner"></div>
+      <div class="end-label" id="end-label-solo">Score final</div>
+      <div class="end-score" id="end-score">0</div>
+      <div class="end-stats" id="end-stats-solo">
+        <div class="stat"><div class="v" id="end-correct">0/0</div><div class="l">Bonnes réponses</div></div>
+        <div class="stat"><div class="v" id="end-best-streak">0</div><div class="l">Meilleure série</div></div>
+        <div class="stat"><div class="v" id="end-avg">0s</div><div class="l">Temps moyen</div></div>
+      </div>
+      <div class="leaderboard" id="leaderboard"></div>
+      <div class="recap" id="recap"></div>
+      <button class="btn-primary" id="btn-restart">Rejouer</button><br/>
+      <button class="btn-ghost" id="btn-restart-same">Garder le même ordre</button>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDV6uJeUeGvoDc4gYbgHLTVFmkF-_uBp7k",
+  authDomain: "popmath-mpsi.firebaseapp.com",
+  projectId: "popmath-mpsi",
+  storageBucket: "popmath-mpsi.firebasestorage.app",
+  messagingSenderId: "236628331647",
+  appId: "1:236628331647:web:768954107e41215eaac34a",
+  measurementId: "G-KGC7VRXRHN"
+};
+const fbApp = initializeApp(firebaseConfig);
+const db = getFirestore(fbApp);
+
+const QUESTIONS = [
+  // ---------------- ENSEMBLES ----------------
+  { cat:"Ensembles",
+    statement:"Une application f : E → F est bijective si et seulement si elle admet une application g : F → E telle que g∘f = id_E et f∘g = id_F. Comment s'appelle cette caractérisation (et l'application g) ?",
+    answer:"Bijection réciproque", accepted:["reciproque","bijection reciproque","application reciproque"] },
+  { cat:"Ensembles",
+    statement:"Si l'on répartit n+1 objets dans n tiroirs, alors au moins un tiroir contient au moins deux objets. Quel est le nom de ce principe ?",
+    answer:"Principe des tiroirs (Dirichlet)", accepted:["principe des tiroirs","tiroirs","dirichlet","principe de dirichlet"] },
+
+  // ---------------- SOMMES ----------------
+  { cat:"Sommes",
+    statement:"(a+b)^n = Σ_{k=0}^{n} C(n,k) a^k b^(n−k). Quel est le nom de cette formule ?",
+    answer:"Formule du binôme de Newton", accepted:["binome de newton","binome","newton"] },
+  { cat:"Sommes",
+    statement:"Σ_{k=0}^{n−1} (u_{k+1} − u_k) = u_n − u_0. Comment appelle-t-on ce type de somme ?",
+    answer:"Somme télescopique", accepted:["somme telescopique","telescopique"] },
+  { cat:"Sommes",
+    statement:"Pour q≠1, Σ_{k=0}^{n−1} a·q^k = a(1−q^n)/(1−q). Quel est le nom de cette somme ?",
+    answer:"Somme géométrique", accepted:["somme geometrique","geometrique"] },
+
+  // ---------------- COMPLEXES ----------------
+  { cat:"Complexes",
+    statement:"(cosθ + i sinθ)^n = cos(nθ) + i sin(nθ). Quel est le nom de cette formule ?",
+    answer:"Formule de Moivre", accepted:["moivre"] },
+  { cat:"Complexes",
+    statement:"e^(iθ) = cosθ + i sinθ. Quel est le nom de cette formule ?",
+    answer:"Formule d'Euler", accepted:["euler"] },
+  { cat:"Complexes",
+    statement:"Un nombre complexe non nul possède exactement n racines n-ièmes, régulièrement réparties sur un cercle. Combien y en a-t-il exactement, en fonction de n ? (tape juste la lettre)",
+    answer:"n", accepted:["n"] },
+  { cat:"Complexes",
+    statement:"Pour tous complexes z1, z2 : |z1+z2| ≤ |z1|+|z2|. Quel est le nom de cette inégalité ?",
+    answer:"Inégalité triangulaire", accepted:["inegalite triangulaire","triangulaire"] },
+
+  // ---------------- ÉQUATIONS DIFFÉRENTIELLES ----------------
+  { cat:"Équations différentielles",
+    statement:"Pour une équation différentielle linéaire avec une condition initiale donnée, il existe une unique solution définie sur l'intervalle considéré. Quel est le nom de ce théorème ?",
+    answer:"Théorème de Cauchy linéaire", accepted:["cauchy lineaire","cauchy"] },
+  { cat:"Équations différentielles",
+    statement:"La solution générale d'une équation différentielle linéaire avec second membre est la somme d'une solution particulière et de la solution générale de l'équation homogène associée. Quel est le nom de ce principe ?",
+    answer:"Principe de superposition", accepted:["superposition","principe de superposition"] },
+  { cat:"Équations différentielles",
+    statement:"Cette méthode consiste à chercher une solution particulière en remplaçant la constante d'intégration par une fonction inconnue. Quel est son nom ?",
+    answer:"Méthode de la variation de la constante", accepted:["variation de la constante","variation constante"] },
+
+  // ---------------- RÉELS & SUITES ----------------
+  { cat:"Réels & suites",
+    statement:"Pour tout réel x, il existe un entier n tel que n > x. Quel est le nom de cette propriété ?",
+    answer:"Propriété d'Archimède", accepted:["archimede"] },
+  { cat:"Réels & suites",
+    statement:"Toute partie non vide et majorée de ℝ admet une borne supérieure (le plus petit des majorants). Quel est le nom de ce théorème ?",
+    answer:"Théorème de la borne supérieure", accepted:["borne superieure"] },
+  { cat:"Réels & suites",
+    statement:"Deux suites, l'une croissante, l'autre décroissante, dont la différence tend vers 0, convergent vers la même limite. Quel est le nom de ce théorème ?",
+    answer:"Théorème des suites adjacentes", accepted:["suites adjacentes","adjacentes"] },
+  { cat:"Réels & suites",
+    statement:"Une suite croissante converge vers sa borne supérieure si elle est majorée, et diverge vers +∞ sinon. Quel est le nom de ce théorème ?",
+    answer:"Théorème de la limite monotone", accepted:["limite monotone"] },
+  { cat:"Réels & suites",
+    statement:"Toute suite réelle bornée admet une sous-suite convergente. Quel est le nom de ce théorème ?",
+    answer:"Théorème de Bolzano-Weierstrass", accepted:["bolzano weierstrass","weierstrass","bolzano"] },
+  { cat:"Réels & suites",
+    statement:"Si une suite (uₙ) converge vers ℓ, alors la moyenne (u₁+...+uₙ)/n converge aussi vers ℓ. Quel est le nom de ce théorème ?",
+    answer:"Théorème de Cesàro", accepted:["cesaro"] },
+
+  // ---------------- CONTINUITÉ / DÉRIVABILITÉ ----------------
+  { cat:"Continuité / dérivabilité",
+    statement:"Si f est continue sur [a,b] et que f(a), f(b) sont de signes opposés, alors f s'annule au moins une fois sur [a,b]. Quel est le nom de ce théorème ?",
+    answer:"Théorème des valeurs intermédiaires", accepted:["valeurs intermediaires","tvi"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Toute fonction continue sur un segment [a,b] est bornée et atteint son maximum et son minimum. Quel est le nom de ce théorème ?",
+    answer:"Théorème des bornes atteintes (Weierstrass)", accepted:["bornes atteintes","weierstrass"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Toute fonction continue sur un segment y est uniformément continue. Quel est le nom de ce théorème ?",
+    answer:"Théorème de Heine", accepted:["heine"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Si f est continue sur [a,b], dérivable sur ]a,b[, et que f(a)=f(b), alors il existe c∈]a,b[ tel que f'(c)=0. Quel est le nom de ce théorème ?",
+    answer:"Théorème de Rolle", accepted:["rolle"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Pour f continue sur [a,b] et dérivable sur ]a,b[, il existe c∈]a,b[ tel que f(b)−f(a) = f'(c)(b−a). Quel est le nom de ce théorème ?",
+    answer:"Théorème des accroissements finis", accepted:["accroissements finis","taf"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Si |f'| est majorée par M sur [a,b], alors |f(b)−f(a)| ≤ M·|b−a|. Quel est le nom de ce résultat ?",
+    answer:"Inégalité des accroissements finis", accepted:["inegalite des accroissements finis","iaf"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Ce théorème généralise le TAF en exprimant le reste d'une formule de Taylor à l'aide d'une dérivée d'ordre n+1 évaluée en un point intermédiaire. Quel est son nom ?",
+    answer:"Théorème de Taylor-Lagrange", accepted:["taylor lagrange"] },
+  { cat:"Continuité / dérivabilité",
+    statement:"Si une fonction est dérivable en un point, alors elle y est nécessairement... (complète la propriété en un mot)",
+    answer:"Continue", accepted:["continue","continuite"] },
+
+  // ---------------- STRUCTURES ALGÉBRIQUES ----------------
+  { cat:"Structures algébriques",
+    statement:"(ℤ/nℤ, +, ×) est un corps si et seulement si n vérifie une certaine condition. Laquelle (un mot) ?",
+    answer:"Premier", accepted:["premier"] },
+  { cat:"Structures algébriques",
+    statement:"Pour un morphisme de groupes f : G → H, l'ensemble Ker(f) est toujours un sous-... de G. Complète (un mot).",
+    answer:"Sous-groupe", accepted:["sous-groupe","sous groupe"] },
+  { cat:"Structures algébriques",
+    statement:"Un morphisme de groupes f est injectif si et seulement si son noyau est... (complète)",
+    answer:"Trivial (réduit à l'élément neutre)", accepted:["trivial","reduit a l'element neutre","singleton"] },
+
+  // ---------------- POLYNÔMES ----------------
+  { cat:"Polynômes",
+    statement:"Tout polynôme non constant à coefficients complexes admet au moins une racine dans ℂ. Quel est le nom de ce théorème ?",
+    answer:"Théorème de d'Alembert-Gauss", accepted:["d'alembert gauss","dalembert gauss","alembert gauss"] },
+  { cat:"Polynômes",
+    statement:"Ces relations expriment les coefficients d'un polynôme en fonction des fonctions symétriques de ses racines (somme, produit, etc.). Quel est leur nom ?",
+    answer:"Relations coefficients-racines (Viète)", accepted:["viete","relations coefficients racines"] },
+  { cat:"Polynômes",
+    statement:"Tout polynôme à coefficients réels se factorise en produit de facteurs de degré 1 et de facteurs de degré 2 à discriminant strictement négatif. Quel est le nom de ce théorème ?",
+    answer:"Théorème de factorisation des polynômes réels", accepted:["factorisation","factorisation des polynomes reels"] },
+
+  // ---------------- FRACTIONS RATIONNELLES ----------------
+  { cat:"Fractions rationnelles",
+    statement:"Toute fraction rationnelle se décompose, de façon unique, en somme d'une partie entière et d'éléments simples relatifs à ses pôles. Quel est le nom de ce théorème ?",
+    answer:"Théorème de décomposition en éléments simples", accepted:["decomposition en elements simples","elements simples"] },
+  { cat:"Fractions rationnelles",
+    statement:"Les racines du dénominateur d'une fraction rationnelle (mise sous forme irréductible) portent un nom particulier. Lequel (un mot) ?",
+    answer:"Pôles", accepted:["poles","pole"] },
+
+  // ---------------- DL & ÉQUIVALENTS ----------------
+  { cat:"DL & équivalents",
+    statement:"Pour f de classe C^n en un point a, ce théorème garantit l'existence d'un développement limité d'ordre n en a. Quel est son nom ?",
+    answer:"Théorème de Taylor-Young", accepted:["taylor young"] },
+  { cat:"DL & équivalents",
+    statement:"Si f(x)~g(x) au voisinage de a, on peut toujours faire cette opération sur les équivalents — mais pas les additionner. Laquelle (un verbe) ?",
+    answer:"Multiplier (ou diviser)", accepted:["multiplier","diviser"] },
+  { cat:"DL & équivalents",
+    statement:"Cette formule exprime f(b) comme la somme du polynôme de Taylor en a et d'une intégrale faisant intervenir la dérivée d'ordre n+1. Quel est son nom ?",
+    answer:"Formule de Taylor avec reste intégral", accepted:["taylor reste integral","reste integral"] },
+
+  // ---------------- ALGÈBRE LINÉAIRE ----------------
+  { cat:"Algèbre linéaire",
+    statement:"Pour f:E→F linéaire avec E de dimension finie : dim(E) = dim(Ker f) + dim(Im f). Quel est le nom de ce théorème ?",
+    answer:"Théorème du rang", accepted:["theoreme du rang","rang"] },
+  { cat:"Algèbre linéaire",
+    statement:"Toute famille libre d'un espace vectoriel de dimension finie peut être complétée en une base de cet espace. Quel est le nom de ce théorème ?",
+    answer:"Théorème de la base incomplète", accepted:["base incomplete"] },
+  { cat:"Algèbre linéaire",
+    statement:"Deux espaces vectoriels de dimension finie sont isomorphes si et seulement s'ils ont la même... (complète)",
+    answer:"Dimension", accepted:["dimension","meme dimension"] },
+  { cat:"Algèbre linéaire",
+    statement:"Une matrice carrée est inversible si et seulement si son déterminant est... (complète, deux mots)",
+    answer:"Non nul", accepted:["non nul"] },
+  { cat:"Algèbre linéaire",
+    statement:"Pour deux matrices carrées A, B : det(AB) = det(A)·det(B). Quel est le nom de cette propriété (un mot) ?",
+    answer:"Multiplicativité du déterminant", accepted:["multiplicativite","multiplicatif"] },
+  { cat:"Algèbre linéaire",
+    statement:"Deux matrices semblables ont toujours le même déterminant, la même trace et le même rang — ce sont des... de similitude.",
+    answer:"Invariants de similitude", accepted:["invariants","similitude"] },
+
+  // ---------------- DÉNOMBREMENT ----------------
+  { cat:"Dénombrement",
+    statement:"Combien y a-t-il de parties dans un ensemble à n éléments, en fonction de n ?",
+    answer:"2^n", accepted:["2^n","2 puissance n"] },
+  { cat:"Dénombrement",
+    statement:"C(n,k) = n!/(k!(n−k)!) compte le nombre de façons de choisir k éléments parmi n, sans tenir compte de l'ordre. Comment appelle-t-on ce nombre ?",
+    answer:"Coefficient binomial (combinaison)", accepted:["coefficient binomial","combinaison","combinaisons"] },
+  { cat:"Dénombrement",
+    statement:"n!/(n−k)! compte le nombre de façons de choisir k éléments parmi n, en tenant compte de l'ordre. Comment appelle-t-on cela ?",
+    answer:"Arrangement", accepted:["arrangement","arrangements"] },
+
+  // ---------------- PROBABILITÉS ----------------
+  { cat:"Probabilités",
+    statement:"Pour un système complet d'événements (Aᵢ) : P(B) = Σ P(B|Aᵢ)·P(Aᵢ). Quel est le nom de cette formule ?",
+    answer:"Formule des probabilités totales", accepted:["probabilites totales"] },
+  { cat:"Probabilités",
+    statement:"Cette formule permet d'exprimer P(A|B) en fonction de P(B|A), P(A) et P(B). Quel est son nom ?",
+    answer:"Formule de Bayes", accepted:["bayes"] },
+  { cat:"Probabilités",
+    statement:"Pour X variable aléatoire positive : P(X≥a) ≤ E(X)/a. Quel est le nom de cette inégalité ?",
+    answer:"Inégalité de Markov", accepted:["markov"] },
+  { cat:"Probabilités",
+    statement:"P(|X−E(X)|≥a) ≤ Var(X)/a². Quel est le nom de cette inégalité ?",
+    answer:"Inégalité de Bienaymé-Tchebychev", accepted:["bienayme tchebychev","tchebychev"] },
+  { cat:"Probabilités",
+    statement:"Pour X, Y indépendantes : E(XY) = E(X)·E(Y). Quelle propriété des variables aléatoires permet cela (un mot) ?",
+    answer:"Indépendance", accepted:["independance","independantes"] },
+
+  // ---------------- SÉRIES ----------------
+  { cat:"Séries",
+    statement:"Pour une série à termes positifs, on étudie la limite de uₙ₊₁/uₙ. Quel est le nom de cette règle ?",
+    answer:"Règle de d'Alembert", accepted:["d'alembert","dalembert"] },
+  { cat:"Séries",
+    statement:"Pour f positive et décroissante, on compare Σf(n) à ∫f(t)dt. Quel est le nom de ce critère ?",
+    answer:"Comparaison série-intégrale", accepted:["serie integrale","comparaison serie integrale"] },
+  { cat:"Séries",
+    statement:"Si Σ|uₙ| converge, alors Σuₙ converge nécessairement. Quel est le nom de cette notion ?",
+    answer:"Convergence absolue", accepted:["convergence absolue","absolue"] },
+
+  // ---------------- ESPACE PRÉHILBERTIEN ----------------
+  { cat:"Espace préhilbertien",
+    statement:"Ce procédé construit, à partir d'une base, une base orthonormée engendrant les mêmes espaces successifs. Quel est son nom ?",
+    answer:"Procédé de Gram-Schmidt", accepted:["gram schmidt"] },
+  { cat:"Espace préhilbertien",
+    statement:"|<x,y>| ≤ ||x||·||y||. Quel est le nom de cette inégalité ?",
+    answer:"Inégalité de Cauchy-Schwarz", accepted:["cauchy schwarz"] },
+  { cat:"Espace préhilbertien",
+    statement:"Si x et y sont orthogonaux, alors ||x+y||² = ||x||² + ||y||². Quel est le nom de ce théorème ?",
+    answer:"Théorème de Pythagore", accepted:["pythagore"] },
+  { cat:"Espace préhilbertien",
+    statement:"Pour tout x et F sous-espace de dimension finie, il existe un unique vecteur de F qui minimise ||x−p||. Quel est le nom de ce théorème ?",
+    answer:"Théorème de projection orthogonale", accepted:["projection orthogonale"] },
+  { cat:"Espace préhilbertien",
+    statement:"||x+y|| ≤ ||x|| + ||y||. Quel est le nom de cette inégalité (pour une norme) ?",
+    answer:"Inégalité de Minkowski (triangulaire)", accepted:["minkowski","inegalite triangulaire"] },
+
+  // ---------------- INTÉGRATION ----------------
+  { cat:"Intégration",
+    statement:"Ce théorème relie intégration et primitivation d'une fonction continue. Quel est son nom ?",
+    answer:"Théorème fondamental de l'analyse", accepted:["fondamental de l'analyse"] },
+  { cat:"Intégration",
+    statement:"Pour f continue sur [a,b] : |∫_a^b f| ≤ (b−a)·sup|f|. Quel est le nom de cette inégalité ?",
+    answer:"Inégalité de la moyenne", accepted:["inegalite de la moyenne","moyenne"] },
+  { cat:"Intégration",
+    statement:"∫_1^{+∞} dt/t^α converge si et seulement si α>1. Quel est le nom de ce critère ?",
+    answer:"Critère de Riemann", accepted:["riemann"] },
+  { cat:"Intégration",
+    statement:"Pour 0≤f≤g, si ∫g converge alors ∫f converge aussi. Quel est le nom de ce critère ?",
+    answer:"Critère de comparaison", accepted:["comparaison"] },
+
+  // ---------------- ARITHMÉTIQUE ----------------
+  { cat:"Arithmétique",
+    statement:"a et b sont premiers entre eux si et seulement s'il existe des entiers u,v tels que au+bv=1. Quel est le nom de ce théorème ?",
+    answer:"Théorème de Bézout", accepted:["bezout"] },
+  { cat:"Arithmétique",
+    statement:"Si a divise bc et que a est premier avec b, alors a divise c. Quel est le nom de ce théorème ?",
+    answer:"Théorème de Gauss", accepted:["gauss"] },
+  { cat:"Arithmétique",
+    statement:"Tout entier n≥2 se décompose de façon unique en produit de nombres premiers (à l'ordre près). Quel est le nom de ce théorème ?",
+    answer:"Théorème fondamental de l'arithmétique", accepted:["fondamental de l'arithmetique"] },
+  { cat:"Arithmétique",
+    statement:"Si p est premier et a non divisible par p, alors a^(p−1)≡1 (mod p). Quel est le nom de ce théorème ?",
+    answer:"Petit théorème de Fermat", accepted:["fermat"] },
+];
+
+// ---------- TEXT MATCHING (tolérant accents / casse / fautes de frappe) ----------
+function normalizeStr(s){
+  return s.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9\s'-]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
+
+const FILLERS = [
+  "theoreme fondamental de l'","theoreme fondamental de","theoreme fondamental",
+  "theoreme de la","theoreme de l'","theoreme des","theoreme du","theoreme d'","theoreme de",
+  "formule de la","formule du","formule de l'","formule d'","formule de",
+  "inegalite de la","inegalite des","inegalite de",
+  "petit theoreme de","procede de","regle de","critere de","relations","formules de"
+];
+function stripFillers(s){
+  let str = s, changed = true;
+  while(changed){
+    changed = false;
+    for(const f of FILLERS){
+      if(str.startsWith(f+' ')){ str = str.slice(f.length).trim(); changed = true; }
+    }
+  }
+  return str;
+}
+
+function levenshtein(a,b){
+  const m=a.length, n=b.length;
+  if(m===0) return n;
+  if(n===0) return m;
+  const dp = Array.from({length:m+1},()=>new Array(n+1).fill(0));
+  for(let i=0;i<=m;i++) dp[i][0]=i;
+  for(let j=0;j<=n;j++) dp[0][j]=j;
+  for(let i=1;i<=m;i++){
+    for(let j=1;j<=n;j++){
+      dp[i][j] = a[i-1]===b[j-1] ? dp[i-1][j-1] : 1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
+    }
+  }
+  return dp[m][n];
+}
+
+function isAnswerCorrect(userInput, accepted){
+  const userNorm = stripFillers(normalizeStr(userInput || ''));
+  if(!userNorm) return false;
+  for(const acc of accepted){
+    const accNorm = stripFillers(normalizeStr(acc));
+    if(!accNorm) continue;
+    if(accNorm.length <= 2){
+      if(userNorm === accNorm) return true;
+      continue;
+    }
+    if(userNorm === accNorm) return true;
+    if(userNorm.length>=4 && (userNorm.includes(accNorm) || accNorm.includes(userNorm))) return true;
+    const dist = levenshtein(userNorm, accNorm);
+    const threshold = Math.max(1, Math.floor(accNorm.length/5));
+    if(dist <= threshold) return true;
+  }
+  return false;
+}
+
+// ---------- SHARED GAME STATE ----------
+const TIME_PER_Q = 15;
+let order = [];
+let current = 0;
+let timerInterval = null;
+let timeLeft = TIME_PER_Q;
+let answered = false;
+
+let mode = 'solo'; // 'solo' | 'local' | 'online'
+let setupPlayers = [];
+let players = [];
+let currentPlayerIndex = 0;
+let winScore = null;
+let recapData = [];
+
+const screenStart = document.getElementById('screen-start');
+const screenLobby = document.getElementById('screen-lobby');
+const screenGame = document.getElementById('screen-game');
+const screenEnd = document.getElementById('screen-end');
+
+function showScreen(el){
+  [screenStart, screenLobby, screenGame, screenEnd].forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+const answerInput = document.getElementById('answer-input');
+const btnSubmit = document.getElementById('btn-submit');
+const btnPass = document.getElementById('btn-pass');
+
+// ---------- MODE TOGGLE ----------
+const playersSetupDiv = document.getElementById('players-setup');
+const onlineSetupDiv = document.getElementById('online-setup');
+const setupError = document.getElementById('setup-error');
+const onlineError = document.getElementById('online-error');
+const onlineStatus = document.getElementById('online-status');
+
+document.getElementById('mode-solo').addEventListener('click', () => setMode('solo'));
+document.getElementById('mode-multi').addEventListener('click', () => setMode('local'));
+document.getElementById('mode-online').addEventListener('click', () => setMode('online'));
+
+function setMode(m){
+  mode = m;
+  document.getElementById('mode-solo').classList.toggle('active', m === 'solo');
+  document.getElementById('mode-multi').classList.toggle('active', m === 'local');
+  document.getElementById('mode-online').classList.toggle('active', m === 'online');
+  playersSetupDiv.classList.toggle('show', m === 'local');
+  onlineSetupDiv.classList.toggle('show', m === 'online');
+  document.getElementById('btn-start').style.display = (m === 'online') ? 'none' : '';
+  document.getElementById('cat-chips').style.display = (m === 'online') ? 'none' : '';
+  setupError.textContent = '';
+  onlineError.textContent = '';
+  onlineStatus.textContent = '';
+}
+
+// ---------- LOCAL MULTIPLAYER SETUP ----------
+const playersListDiv = document.getElementById('players-list');
+
+function renderPlayersList(){
+  playersListDiv.innerHTML = '';
+  setupPlayers.forEach((name, i) => {
+    const tag = document.createElement('div');
+    tag.className = 'player-tag';
+    tag.innerHTML = `<span>${name}</span><span class="rm" data-i="${i}">✕</span>`;
+    tag.querySelector('.rm').addEventListener('click', () => {
+      setupPlayers.splice(i, 1);
+      renderPlayersList();
+    });
+    playersListDiv.appendChild(tag);
+  });
+}
+
+function addPlayer(){
+  const input = document.getElementById('player-name-input');
+  const name = input.value.trim();
+  if(!name) return;
+  if(setupPlayers.length >= 10){ setupError.textContent = 'Maximum 10 joueurs.'; return; }
+  setupPlayers.push(name);
+  input.value = '';
+  setupError.textContent = '';
+  renderPlayersList();
+  input.focus();
+}
+document.getElementById('btn-add-player').addEventListener('click', addPlayer);
+document.getElementById('player-name-input').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){ e.preventDefault(); addPlayer(); }
+});
+
+function makePlayerState(name){
+  return { name, score:0, streak:0, bestStreak:0, correct:0, times:[] };
+}
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  if(mode === 'local' && setupPlayers.length < 2){
+    setupError.textContent = 'Ajoute au moins 2 joueurs pour commencer.';
+    return;
+  }
+  startGame(true);
+});
+document.getElementById('btn-restart').addEventListener('click', () => {
+  if(mode === 'online'){ cleanupOnline(); resetEndButtons(); showScreen(screenStart); }
+  else { resetEndButtons(); startGame(true); }
+});
+document.getElementById('btn-restart-same').addEventListener('click', () => {
+  if(mode === 'online') return;
+  startGame(false);
+});
+
+function resetEndButtons(){
+  document.getElementById('btn-restart').textContent = 'Rejouer';
+  document.getElementById('btn-restart-same').style.display = '';
+}
+
+// ---------- SOLO / LOCAL MULTIPLAYER GAME LOOP ----------
+function startGame(reshuffle){
+  if(reshuffle || order.length === 0){
+    order = shuffle(QUESTIONS.map((_,i)=>i));
+  }
+  current = 0;
+  recapData = [];
+  currentPlayerIndex = 0;
+
+  if(mode === 'local'){
+    players = setupPlayers.map(makePlayerState);
+    winScore = parseInt(document.getElementById('winscore-input').value, 10) || 3000;
+  } else {
+    players = [makePlayerState('Toi')];
+    winScore = null;
+  }
+
+  document.getElementById('hud-qtotal').textContent = order.length;
+  document.getElementById('players-bar').classList.toggle('show', players.length > 1);
+  document.getElementById('turn-line').classList.toggle('show', players.length > 1);
+
+  showScreen(screenGame);
+  loadQuestion();
+}
+
+function renderPlayersBar(){
+  const bar = document.getElementById('players-bar');
+  bar.innerHTML = '';
+  if(players.length <= 1) return;
+  players.forEach((p, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'player-score-chip' + (i === currentPlayerIndex ? ' active' : '');
+    chip.innerHTML = `<span class="nm">${p.name}</span><span class="sc">${p.score}</span>`;
+    bar.appendChild(chip);
+  });
+}
+
+function loadQuestion(){
+  answered = false;
+  timeLeft = TIME_PER_Q;
+  const qIndex = order[current];
+  const qData = QUESTIONS[qIndex];
+  const activePlayer = players[currentPlayerIndex];
+
+  document.getElementById('hud-qnum').textContent = current+1;
+  document.getElementById('hud-score').textContent = activePlayer.score;
+  document.getElementById('hud-streak').textContent = activePlayer.streak > 1 ? `🔥 Série x${activePlayer.streak}` : '';
+  document.getElementById('progress-fill').style.width = `${(current/order.length)*100}%`;
+  document.getElementById('q-cat').textContent = qData.cat;
+  document.getElementById('q-text').textContent = qData.statement;
+  document.getElementById('feedback-row').textContent = '';
+  document.getElementById('turn-line').textContent = players.length > 1 ? `Au tour de ${activePlayer.name}` : '';
+  renderPlayersBar();
+
+  const stamp = document.getElementById('qed-stamp');
+  stamp.classList.remove('show','wrong');
+
+  answerInput.value = '';
+  answerInput.disabled = false;
+  answerInput.classList.remove('correct','incorrect');
+  btnSubmit.disabled = false;
+  btnPass.disabled = false;
+  answerInput.focus();
+
+  const timerFill = document.getElementById('timer-fill');
+  timerFill.style.width = '100%';
+  timerFill.style.background = 'linear-gradient(90deg, var(--gold), var(--coral))';
+  document.getElementById('timer-num').textContent = `${TIME_PER_Q}s`;
+
+  clearInterval(timerInterval);
+  const stepMs = 80;
+  let stepsDone = 0;
+  timerInterval = setInterval(() => {
+    stepsDone++;
+    timeLeft = TIME_PER_Q - (stepsDone*stepMs)/1000;
+    const pct = Math.max(0, (timeLeft/TIME_PER_Q)*100);
+    timerFill.style.width = pct + '%';
+    document.getElementById('timer-num').textContent = `${Math.max(0,timeLeft).toFixed(1)}s`;
+    if(timeLeft <= 0){
+      clearInterval(timerInterval);
+      if(!answered) submitAnswer(true);
+    }
+  }, stepMs);
+}
+
+function submitAnswer(timedOut, passed){
+  if(answered) return;
+  answered = true;
+  clearInterval(timerInterval);
+
+  const activePlayer = players[currentPlayerIndex];
+  const elapsed = TIME_PER_Q - Math.max(0,timeLeft);
+  activePlayer.times.push(timedOut ? TIME_PER_Q : elapsed);
+
+  const qIndex = order[current];
+  const qData = QUESTIONS[qIndex];
+  const userText = answerInput.value;
+  const isCorrect = !passed && isAnswerCorrect(userText, qData.accepted);
+
+  answerInput.disabled = true;
+  btnSubmit.disabled = true;
+  btnPass.disabled = true;
+
+  const stamp = document.getElementById('qed-stamp');
+  const feedback = document.getElementById('feedback-row');
+
+  let points = 0;
+  if(isCorrect){
+    answerInput.classList.add('correct');
+    activePlayer.correct++;
+    activePlayer.streak++;
+    activePlayer.bestStreak = Math.max(activePlayer.bestStreak, activePlayer.streak);
+    const base = Math.round(1000 * (Math.max(0,timeLeft)/TIME_PER_Q));
+    const streakBonus = activePlayer.streak > 1 ? (activePlayer.streak-1)*20 : 0;
+    points = base + streakBonus;
+    activePlayer.score += points;
+    stamp.textContent = '∎ Q.E.D.';
+    stamp.classList.add('show');
+    feedback.textContent = `+${points} points pour ${activePlayer.name}${streakBonus>0 ? ` (bonus série +${streakBonus})` : ''} — ${qData.answer}`;
+    feedback.style.color = 'var(--gold)';
+    recapData.push({ok:true, label:qData.answer, playerName:activePlayer.name});
+  } else {
+    answerInput.classList.add('incorrect');
+    activePlayer.streak = 0;
+    stamp.textContent = timedOut ? '✗ Temps écoulé' : (passed ? '✗ Passé' : '✗ Faux');
+    stamp.classList.add('show','wrong');
+    feedback.textContent = `Réponse attendue : ${qData.answer}`;
+    feedback.style.color = 'var(--coral)';
+    recapData.push({ok:false, label:qData.answer, playerName:activePlayer.name});
+  }
+
+  document.getElementById('hud-score').textContent = activePlayer.score;
+  document.getElementById('hud-streak').textContent = activePlayer.streak > 1 ? `🔥 Série x${activePlayer.streak}` : '';
+  renderPlayersBar();
+
+  setTimeout(() => {
+    const justPlayed = activePlayer;
+    const reachedTarget = winScore != null && justPlayed.score >= winScore;
+    current++;
+    currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+    if(reachedTarget || current >= order.length){
+      endGame(reachedTarget ? justPlayed : null);
+    } else {
+      loadQuestion();
+    }
+  }, 1800);
+}
+btnSubmit.addEventListener('click', () => { if(mode==='online') submitOnlineAnswer(false); else submitAnswer(false); });
+btnPass.addEventListener('click', () => { if(mode==='online') submitOnlineAnswer(false,true); else submitAnswer(false,true); });
+answerInput.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    if(mode==='online') submitOnlineAnswer(false); else submitAnswer(false);
+  }
+});
+
+function endGame(forcedWinner){
+  document.getElementById('progress-fill').style.width = '100%';
+  showScreen(screenEnd);
+
+  const isMulti = players.length > 1;
+  const winnerBanner = document.getElementById('winner-banner');
+  const leaderboardDiv = document.getElementById('leaderboard');
+  const soloLabel = document.getElementById('end-label-solo');
+  const soloStats = document.getElementById('end-stats-solo');
+  const endScoreDiv = document.getElementById('end-score');
+
+  if(isMulti){
+    const ranked = players.slice().sort((a,b) => b.score - a.score);
+    const winner = forcedWinner || ranked[0];
+    const topScore = ranked[0].score;
+    const tiedAtTop = ranked.filter(p => p.score === topScore).length;
+
+    winnerBanner.classList.add('show');
+    winnerBanner.textContent = tiedAtTop > 1 && !forcedWinner
+      ? `🏆 Égalité à ${topScore} points !`
+      : `🏆 ${winner.name} gagne avec ${winner.score} points !`;
+
+    soloLabel.style.display = 'none';
+    endScoreDiv.style.display = 'none';
+    soloStats.style.display = 'none';
+
+    leaderboardDiv.classList.add('show');
+    leaderboardDiv.innerHTML = '';
+    ranked.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'lb-row' + (p === winner ? ' winner' : '');
+      row.innerHTML = `
+        <span class="lb-rank">#${i+1}</span>
+        <span class="lb-name">${p.name}${p===winner ? ' 🏆' : ''}<br><span class="lb-detail">${p.correct} bonnes réponses · meilleure série ${p.bestStreak}</span></span>
+        <span class="lb-score">${p.score}</span>
+      `;
+      leaderboardDiv.appendChild(row);
+    });
+  } else {
+    winnerBanner.classList.remove('show');
+    leaderboardDiv.classList.remove('show');
+    soloLabel.style.display = '';
+    endScoreDiv.style.display = '';
+    soloStats.style.display = '';
+
+    const p = players[0];
+    endScoreDiv.textContent = p.score;
+    document.getElementById('end-correct').textContent = `${p.correct}/${recapData.length}`;
+    document.getElementById('end-best-streak').textContent = p.bestStreak;
+    const avg = p.times.length ? (p.times.reduce((a,b)=>a+b,0)/p.times.length) : 0;
+    document.getElementById('end-avg').textContent = `${avg.toFixed(1)}s`;
+  }
+
+  const recapDiv = document.getElementById('recap');
+  recapDiv.innerHTML = '';
+  recapData.forEach((r, i) => {
+    const qIdx = order[i];
+    const item = document.createElement('div');
+    item.className = `recap-item ${r.ok ? 'ok' : 'ko'}`;
+    const prefix = isMulti ? `${r.playerName} — ` : '';
+    item.innerHTML = `<span class="mark">${r.ok ? '∎' : '✗'}</span><span class="lbl">${prefix}${QUESTIONS[qIdx].cat} — ${r.label}</span>`;
+    recapDiv.appendChild(item);
+  });
+}
+
+// ======================================================
+// ================  ONLINE MULTIPLAYER  ================
+// ======================================================
+function getClientId(){
+  let id = localStorage.getItem('mathsauce_client_id');
+  if(!id){
+    id = 'p_' + Math.random().toString(36).slice(2,10);
+    localStorage.setItem('mathsauce_client_id', id);
+  }
+  return id;
+}
+function generateRoomCode(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for(let i=0;i<5;i++) code += chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+
+const myId = getClientId();
+let myName = null;
+let roomCode = null;
+let isHost = false;
+let roomData = null;
+let onlinePlayersMap = {};
+let roomUnsub = null;
+let playersUnsub = null;
+let hostLoopInterval = null;
+let hostAdvancing = false;
+let lastLoadedIndex = -1;
+let myStreak = 0, myBestStreak = 0, myScore = 0, myCorrect = 0;
+
+document.getElementById('btn-create-room').addEventListener('click', async () => {
+  const name = document.getElementById('host-name-input').value.trim();
+  if(!name){ onlineError.textContent = 'Entre ton prénom.'; return; }
+  onlineError.textContent = '';
+  onlineStatus.textContent = 'Création de la salle…';
+  try{
+    const code = generateRoomCode();
+    myName = name; isHost = true; roomCode = code;
+    myScore=0; myStreak=0; myBestStreak=0; myCorrect=0; lastLoadedIndex=-1;
+    await setDoc(doc(db,'rooms',code), {
+      status:'lobby', hostId: myId, order: [], currentIndex: -1,
+      questionStartedAt: null, winScore: 3000, winnerId: null, createdAt: serverTimestamp()
+    });
+    await setDoc(doc(db,'rooms',code,'players',myId), {
+      name, score:0, streak:0, bestStreak:0, correct:0, joinedAt: serverTimestamp()
+    });
+    enterLobby();
+  }catch(e){
+    onlineStatus.textContent = '';
+    onlineError.textContent = 'Erreur : ' + e.message;
+  }
+});
+
+document.getElementById('btn-join-room').addEventListener('click', async () => {
+  const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+  const name = document.getElementById('join-name-input').value.trim();
+  if(!code || !name){ onlineError.textContent = 'Entre le code et ton prénom.'; return; }
+  onlineError.textContent = '';
+  onlineStatus.textContent = 'Connexion à la salle…';
+  try{
+    const roomRef = doc(db,'rooms',code);
+    const snap = await getDoc(roomRef);
+    if(!snap.exists()){
+      onlineStatus.textContent = '';
+      onlineError.textContent = 'Salle introuvable. Vérifie le code.';
+      return;
+    }
+    const data = snap.data();
+    if(data.status !== 'lobby'){
+      onlineStatus.textContent = '';
+      onlineError.textContent = 'Cette partie a déjà commencé.';
+      return;
+    }
+    myName = name; isHost = (data.hostId === myId); roomCode = code;
+    myScore=0; myStreak=0; myBestStreak=0; myCorrect=0; lastLoadedIndex=-1;
+    await setDoc(doc(db,'rooms',code,'players',myId), {
+      name, score:0, streak:0, bestStreak:0, correct:0, joinedAt: serverTimestamp()
+    });
+    enterLobby();
+  }catch(e){
+    onlineStatus.textContent = '';
+    onlineError.textContent = 'Erreur : ' + e.message;
+  }
+});
+
+function enterLobby(){
+  onlineStatus.textContent = '';
+  document.getElementById('room-code-display').textContent = roomCode;
+  document.getElementById('btn-lobby-start').style.display = isHost ? '' : 'none';
+  document.getElementById('lobby-winscore-row').style.display = isHost ? '' : 'none';
+  document.getElementById('lobby-wait-note').style.display = isHost ? 'none' : '';
+  showScreen(screenLobby);
+  subscribeRoom();
+  subscribePlayers();
+}
+
+function subscribeRoom(){
+  if(roomUnsub) roomUnsub();
+  roomUnsub = onSnapshot(doc(db,'rooms',roomCode), (snap) => {
+    if(!snap.exists()) return;
+    roomData = snap.data();
+    handleRoomUpdate();
+  });
+}
+function subscribePlayers(){
+  if(playersUnsub) playersUnsub();
+  playersUnsub = onSnapshot(collection(db,'rooms',roomCode,'players'), (snap) => {
+    onlinePlayersMap = {};
+    snap.forEach(d => { onlinePlayersMap[d.id] = d.data(); });
+    handlePlayersUpdate();
+  });
+}
+
+function renderLobbyPlayers(){
+  const div = document.getElementById('lobby-players');
+  div.innerHTML = '';
+  Object.entries(onlinePlayersMap).forEach(([id,p]) => {
+    const tag = document.createElement('div');
+    tag.className = 'lobby-player-tag' + (roomData && id === roomData.hostId ? ' host' : '');
+    tag.textContent = p.name;
+    div.appendChild(tag);
+  });
+}
+
+function handlePlayersUpdate(){
+  if(screenLobby.classList.contains('active')) renderLobbyPlayers();
+  if(screenGame.classList.contains('active') && mode==='online') renderOnlinePlayersBar();
+  if(screenEnd.classList.contains('active') && mode==='online') renderOnlineLeaderboard();
+}
+
+function handleRoomUpdate(){
+  if(!roomData) return;
+  if(roomData.status === 'playing'){
+    if(!screenGame.classList.contains('active')){
+      document.getElementById('players-bar').classList.add('show');
+      document.getElementById('turn-line').classList.remove('show');
+      document.getElementById('hud-qtotal').textContent = roomData.order.length;
+      showScreen(screenGame);
+    }
+    if(roomData.currentIndex !== lastLoadedIndex){
+      lastLoadedIndex = roomData.currentIndex;
+      loadOnlineQuestion();
+    }
+    if(isHost) maybeStartHostLoop();
+  } else if(roomData.status === 'finished'){
+    if(hostLoopInterval){ clearInterval(hostLoopInterval); hostLoopInterval = null; }
+    clearInterval(timerInterval);
+    showOnlineEnd();
+  }
+}
+
+document.getElementById('btn-lobby-start').addEventListener('click', async () => {
+  if(!isHost) return;
+  const ws = parseInt(document.getElementById('lobby-winscore-input').value, 10) || 3000;
+  const ord = shuffle(QUESTIONS.map((_,i)=>i));
+  try{
+    await updateDoc(doc(db,'rooms',roomCode), {
+      status:'playing', order: ord, currentIndex: 0, questionStartedAt: serverTimestamp(), winScore: ws
+    });
+  }catch(e){
+    document.getElementById('lobby-error').textContent = 'Erreur : ' + e.message;
+  }
+});
+
+document.getElementById('btn-lobby-leave').addEventListener('click', () => {
+  cleanupOnline();
+  showScreen(screenStart);
+});
+
+function cleanupOnline(){
+  if(roomUnsub){ roomUnsub(); roomUnsub = null; }
+  if(playersUnsub){ playersUnsub(); playersUnsub = null; }
+  if(hostLoopInterval){ clearInterval(hostLoopInterval); hostLoopInterval = null; }
+  clearInterval(timerInterval);
+  roomCode = null; roomData = null; onlinePlayersMap = {}; isHost = false;
+  lastLoadedIndex = -1; myStreak = 0; myBestStreak = 0; myScore = 0; myCorrect = 0;
+}
+
+function renderOnlinePlayersBar(){
+  const bar = document.getElementById('players-bar');
+  bar.innerHTML = '';
+  const list = Object.entries(onlinePlayersMap).map(([id,p]) => ({id, ...p}));
+  list.sort((a,b) => (b.score||0) - (a.score||0));
+  list.forEach(p => {
+    const chip = document.createElement('div');
+    chip.className = 'player-score-chip' + (p.id === myId ? ' me' : '');
+    chip.innerHTML = `<span class="nm">${p.name}${p.id===myId ? ' (toi)' : ''}</span><span class="sc">${p.score||0}</span>`;
+    bar.appendChild(chip);
+  });
+}
+
+function loadOnlineQuestion(){
+  answered = false;
+  const qIndex = roomData.order[roomData.currentIndex];
+  const qData = QUESTIONS[qIndex];
+
+  document.getElementById('hud-qnum').textContent = roomData.currentIndex + 1;
+  document.getElementById('hud-score').textContent = myScore;
+  document.getElementById('hud-streak').textContent = myStreak > 1 ? `🔥 Série x${myStreak}` : '';
+  document.getElementById('progress-fill').style.width = `${(roomData.currentIndex/roomData.order.length)*100}%`;
+  document.getElementById('q-cat').textContent = qData.cat;
+  document.getElementById('q-text').textContent = qData.statement;
+  document.getElementById('feedback-row').textContent = '';
+  document.getElementById('turn-line').textContent = '';
+  renderOnlinePlayersBar();
+
+  const stamp = document.getElementById('qed-stamp');
+  stamp.classList.remove('show','wrong');
+
+  answerInput.value = '';
+  answerInput.disabled = false;
+  answerInput.classList.remove('correct','incorrect');
+  btnSubmit.disabled = false;
+  btnPass.disabled = false;
+  answerInput.focus();
+
+  clearInterval(timerInterval);
+  const startedMillis = roomData.questionStartedAt ? roomData.questionStartedAt.toMillis() : Date.now();
+  const timerFill = document.getElementById('timer-fill');
+  timerFill.style.background = 'linear-gradient(90deg, var(--gold), var(--coral))';
+
+  timerInterval = setInterval(() => {
+    const elapsed = (Date.now() - startedMillis) / 1000;
+    timeLeft = TIME_PER_Q - elapsed;
+    const pct = Math.max(0, (timeLeft/TIME_PER_Q)*100);
+    timerFill.style.width = pct + '%';
+    document.getElementById('timer-num').textContent = `${Math.max(0,timeLeft).toFixed(1)}s`;
+    if(timeLeft <= 0){
+      clearInterval(timerInterval);
+      if(!answered) submitOnlineAnswer(true);
+    }
+  }, 80);
+}
+
+async function submitOnlineAnswer(timedOut, passed){
+  if(answered) return;
+  answered = true;
+  clearInterval(timerInterval);
+
+  const qIndex = roomData.order[roomData.currentIndex];
+  const qData = QUESTIONS[qIndex];
+  const userText = answerInput.value;
+  const isCorrect = (!passed) && isAnswerCorrect(userText, qData.accepted);
+
+  answerInput.disabled = true;
+  btnSubmit.disabled = true;
+  btnPass.disabled = true;
+
+  const stamp = document.getElementById('qed-stamp');
+  const feedback = document.getElementById('feedback-row');
+
+  let points = 0;
+  if(isCorrect){
+    answerInput.classList.add('correct');
+    myCorrect++; myStreak++; myBestStreak = Math.max(myBestStreak, myStreak);
+    const base = Math.round(1000 * (Math.max(0,timeLeft)/TIME_PER_Q));
+    const streakBonus = myStreak > 1 ? (myStreak-1)*20 : 0;
+    points = base + streakBonus;
+    myScore += points;
+    stamp.textContent = '∎ Q.E.D.';
+    stamp.classList.add('show');
+    feedback.textContent = `+${points} points${streakBonus>0 ? ` (bonus série +${streakBonus})` : ''} — ${qData.answer}`;
+    feedback.style.color = 'var(--gold)';
+  } else {
+    answerInput.classList.add('incorrect');
+    myStreak = 0;
+    stamp.textContent = timedOut ? '✗ Temps écoulé' : (passed ? '✗ Passé' : '✗ Faux');
+    stamp.classList.add('show','wrong');
+    feedback.textContent = `Réponse attendue : ${qData.answer}`;
+    feedback.style.color = 'var(--coral)';
+  }
+
+  document.getElementById('hud-score').textContent = myScore;
+  document.getElementById('hud-streak').textContent = myStreak > 1 ? `🔥 Série x${myStreak}` : '';
+
+  try{
+    await updateDoc(doc(db,'rooms',roomCode,'players',myId), {
+      score: myScore, streak: myStreak, bestStreak: myBestStreak, correct: myCorrect
+    });
+  }catch(e){ /* réseau instable : le score local reste correct, ressynchronisation au prochain envoi */ }
+}
+
+function maybeStartHostLoop(){
+  if(hostLoopInterval) return;
+  hostLoopInterval = setInterval(hostTick, 600);
+}
+
+async function hostTick(){
+  if(!isHost || !roomData || roomData.status !== 'playing' || hostAdvancing) return;
+  if(!roomData.questionStartedAt) return;
+  const startedMillis = roomData.questionStartedAt.toMillis();
+  const elapsed = Date.now() - startedMillis;
+  if(elapsed < (TIME_PER_Q*1000 + 500)) return;
+  hostAdvancing = true;
+  try{
+    let winnerId = null, winnerScore = -1;
+    Object.entries(onlinePlayersMap).forEach(([id,p]) => {
+      if(roomData.winScore && (p.score||0) >= roomData.winScore && (p.score||0) > winnerScore){
+        winnerId = id; winnerScore = p.score;
+      }
+    });
+    if(winnerId){
+      await updateDoc(doc(db,'rooms',roomCode), { status:'finished', winnerId });
+    } else if(roomData.currentIndex + 1 >= roomData.order.length){
+      await updateDoc(doc(db,'rooms',roomCode), { status:'finished', winnerId: null });
+    } else {
+      await updateDoc(doc(db,'rooms',roomCode), { currentIndex: roomData.currentIndex+1, questionStartedAt: serverTimestamp() });
+    }
+  } finally {
+    hostAdvancing = false;
+  }
+}
+
+function showOnlineEnd(){
+  showScreen(screenEnd);
+  document.getElementById('btn-restart').textContent = 'Quitter / nouvelle partie';
+  document.getElementById('btn-restart-same').style.display = 'none';
+  renderOnlineLeaderboard();
+}
+
+function renderOnlineLeaderboard(){
+  const winnerBanner = document.getElementById('winner-banner');
+  const leaderboardDiv = document.getElementById('leaderboard');
+  document.getElementById('end-label-solo').style.display = 'none';
+  document.getElementById('end-score').style.display = 'none';
+  document.getElementById('end-stats-solo').style.display = 'none';
+  document.getElementById('recap').innerHTML = '';
+
+  const list = Object.entries(onlinePlayersMap).map(([id,p]) => ({id, ...p}));
+  list.sort((a,b) => (b.score||0) - (a.score||0));
+  const topScore = list.length ? (list[0].score||0) : 0;
+  let winner = (roomData && roomData.winnerId) ? list.find(p => p.id === roomData.winnerId) : list[0];
+  if(!winner) winner = list[0];
+  const tiedAtTop = list.filter(p => (p.score||0) === topScore).length;
+
+  winnerBanner.classList.add('show');
+  winnerBanner.textContent = (tiedAtTop > 1 && !(roomData && roomData.winnerId))
+    ? `🏆 Égalité à ${topScore} points !`
+    : `🏆 ${winner ? winner.name : '?'} gagne avec ${winner ? (winner.score||0) : 0} points !`;
+
+  leaderboardDiv.classList.add('show');
+  leaderboardDiv.innerHTML = '';
+  list.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'lb-row' + (winner && p.id === winner.id ? ' winner' : '');
+    row.innerHTML = `
+      <span class="lb-rank">#${i+1}</span>
+      <span class="lb-name">${p.name}${p.id===myId ? ' (toi)' : ''}${winner && p.id===winner.id ? ' 🏆' : ''}<br><span class="lb-detail">${p.correct||0} bonnes réponses · meilleure série ${p.bestStreak||0}</span></span>
+      <span class="lb-score">${p.score||0}</span>
+    `;
+    leaderboardDiv.appendChild(row);
+  });
+}
+</script>
+</body>
+</html>
