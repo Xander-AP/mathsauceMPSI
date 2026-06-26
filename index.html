@@ -75,6 +75,7 @@
   .winscore-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; padding-top:12px; border-top:1px dashed var(--line); }
   .winscore-row label{ font-size:13px; color:var(--muted); }
   .winscore-row input{ width:110px; background:var(--surface); border:1px solid var(--line); border-radius:8px; color:var(--gold); font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:14px; padding:7px 10px; text-align:right; }
+  .winscore-row input.sound-toggle{ width:auto; accent-color:var(--gold); cursor:pointer; padding:0; }
   .winscore-row input:focus{ outline:none; border-color:var(--gold); }
 
   /* ONLINE SETUP */
@@ -275,7 +276,13 @@
       <button class="btn-primary" id="btn-start">Lancer la partie</button>
       <br/>
       <button class="btn-ghost" id="btn-show-stats" type="button">📊 Mes stats</button>
+      <button class="btn-ghost" id="btn-toggle-sound" type="button">🔊 Son de victoire : Activé</button>
       <div class="stats-panel" id="stats-panel"></div>
+
+      <audio id="victory-audio" preload="auto">
+        <source src="victory.mp3" type="audio/mpeg">
+        <source src="victory.ogg" type="audio/ogg">
+      </audio>
     </div>
   </div>
 
@@ -1143,6 +1150,7 @@ function endGame(forcedWinner){
     winnerBanner.textContent = tiedAtTop > 1 && !forcedWinner
       ? `🏆 Égalité à ${topScore} points !`
       : `🏆 ${winner.name} got the sauce!`;
+    playVictorySound();
 
     soloLabel.style.display = 'none';
     endScoreDiv.style.display = 'none';
@@ -1481,7 +1489,8 @@ document.getElementById('btn-lobby-start').addEventListener('click', async () =>
   const ord = shuffle(QUESTIONS.map((_,i)=>i));
   try{
     await updateDoc(doc(db,'rooms',roomCode), {
-      status:'playing', order: ord, currentIndex: 0, questionStartedAt: serverTimestamp(), winScore: ws
+      status:'playing', order: ord, currentIndex: 0, questionStartedAt: serverTimestamp(),
+      winScore: ws
     });
   }catch(e){
     document.getElementById('lobby-error').textContent = 'Erreur : ' + e.message;
@@ -1673,6 +1682,30 @@ async function advanceRound(){
   }
 }
 
+let soundEnabled = (localStorage.getItem('mathsauce_sound_pref') ?? '1') === '1';
+
+function updateSoundButtonLabel(){
+  const btn = document.getElementById('btn-toggle-sound');
+  if(!btn) return;
+  btn.textContent = soundEnabled ? '🔊 Son de victoire : Activé' : '🔇 Son de victoire : Désactivé';
+}
+document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem('mathsauce_sound_pref', soundEnabled ? '1' : '0');
+  updateSoundButtonLabel();
+});
+updateSoundButtonLabel();
+
+function playVictorySound(){
+  if(!soundEnabled) return;
+  const audio = document.getElementById('victory-audio');
+  if(!audio) return;
+  try{
+    audio.currentTime = 0;
+    audio.play().catch(()=>{ /* lecture bloquée par le navigateur, on ignore */ });
+  }catch(e){ /* fichier absent ou non supporté : on ignore */ }
+}
+
 function showOnlineEnd(){
   showScreen(screenEnd);
   document.getElementById('btn-restart').textContent = 'Quitter la salle';
@@ -1684,6 +1717,7 @@ function showOnlineEnd(){
     sameBtn.style.display = 'none';
   }
   document.getElementById('chat-box-end').style.display = '';
+  playVictorySound();
   renderOnlineLeaderboard();
   recordMyStats();
 }
